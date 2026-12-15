@@ -165,9 +165,9 @@ Semua kalkulasi dilakukan di `src/services/*` dengan tipe desimal yang aman:
 | Milestone | Deskripsi | Status |
 |-----------|-----------|--------|
 | 1 | Foundation & Schema | ✅ Selesai |
-| 2 | Deterministic Telemetry & Maintenance Engines | ⏳ Belum |
-| 3 | Chiflow Bridge & API Routes | ⏳ Belum |
-| 4 | Web UI (Bootstrap 5.3) | ⏳ Belum |
+| 2 | Deterministic Telemetry & Maintenance Engines | ✅ Selesai |
+| 3 | Chiflow Bridge & API Routes | ✅ Selesai |
+| 4 | Web UI (Bootstrap 5.3) | ✅ Selesai |
 | 5 | Container & Hermes Bot Integration | ⏳ Belum |
 
 ## 🧪 Testing
