@@ -1,36 +1,189 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VeloPulse — Motorcycle Telemetry, Fuel Runway & Predictive Maintenance
 
-## Getting Started
+Aplikasi web full-stack untuk memantau telemetri perjalanan motor, estimasi sisa bensin & proyeksi jadwal isi ulang, keausan komponen (predictive maintenance), serta integrasi dua arah dengan **Chiflow** melalui bot Discord (**Hermes Bot**).
 
-First, run the development server:
+## 🚀 Stack Teknologi
+
+| Komponen | Teknologi |
+|----------|-----------|
+| Framework | Next.js 16.5.1 (App Router, TypeScript) |
+| Database | PostgreSQL |
+| ORM | Drizzle ORM + Drizzle Kit |
+| Validasi | Zod |
+| UI | Bootstrap 5.3 + Bootstrap Icons |
+| Deployment | Docker (standalone output) + docker-compose |
+| Integrasi | Chiflow API, Discord Bot (Hermes) |
+
+## 📁 Struktur Proyek
+
+```
+velopulse/
+├── docs/                          # Dokumentasi PRD & progres
+│   ├── 01-prd-summary.md
+│   ├── 02-data-model.md
+│   ├── 03-telemetry-engine.md
+│   ├── 04-maintenance-engine.md
+│   ├── 05-chiflow-integration.md
+│   ├── 06-api-specification.md
+│   ├── 07-ui-specification.md
+│   ├── 08-milestone-breakdown.md
+│   ├── 09-acceptance-criteria.md
+│   └── PROGRESS_LOG.md
+├── src/
+│   ├── app/                       # Next.js App Router
+│   │   ├── layout.tsx             # Root layout (Bootstrap CSS + Icons)
+│   │   ├── page.tsx               # Halaman utama
+│   │   └── globals.css
+│   ├── components/
+│   │   └── bootstrap/
+│   │       └── BootstrapScript.tsx # SSR-safe Bootstrap JS
+│   ├── db/
+│   │   ├── schema.ts              # Drizzle schema (7 tabel)
+│   │   ├── index.ts               # Drizzle instance + pg Pool
+│   │   └── seed.ts                # Seed data awal
+│   ├── lib/
+│   │   └── math.ts                # Helper presisi angka deterministik
+│   └── services/                  # (Milestone 2+) telemetry.service.ts, maintenance.service.ts, chiflow-bridge.service.ts
+├── drizzle.config.ts              # Konfigurasi Drizzle Kit
+├── .env.example                   # Contoh variabel lingkungan
+├── .env                           # Variabel lingkungan (gitignored)
+├── package.json
+├── tsconfig.json
+└── next.config.ts
+```
+
+## 🛠️ Instalasi & Setup
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/inandraaf/velopulse.git
+cd velopulse
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Konfigurasi Environment
+
+Salin `.env.example` ke `.env` dan sesuaikan nilai:
+
+```bash
+cp .env.example .env
+```
+
+Isi `DATABASE_URL` dengan koneksi PostgreSQL Anda:
+
+```
+DATABASE_URL="postgresql://user:password@localhost:5432/velopulse"
+CHIFLOW_API_BASE_URL="https://api.chiflow.example.com"
+CHIFLOW_API_KEY="your-chiflow-api-key"
+NEXT_PUBLIC_APP_NAME="VeloPulse"
+```
+
+### 4. Setup Database
+
+Generate migrasi Drizzle:
+
+```bash
+npm run db:generate
+```
+
+Jalankan migrasi ke PostgreSQL:
+
+```bash
+npm run db:migrate
+```
+
+Seed data awal (kendaraan + component templates):
+
+```bash
+npm run db:seed
+```
+
+### 5. Jalankan Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:3000](http://localhost:3000) di browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📜 NPM Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Perintah | Deskripsi |
+|----------|-----------|
+| `npm run dev` | Jalankan development server |
+| `npm run build` | Build untuk produksi |
+| `npm run start` | Jalankan server produksi |
+| `npm run lint` | Jalankan ESLint |
+| `npm run db:generate` | Generate migrasi Drizzle |
+| `npm run db:migrate` | Jalankan migrasi ke database |
+| `npm run db:seed` | Seed data awal |
+| `npm run db:studio` | Buka Drizzle Studio |
 
-## Learn More
+## 📊 Model Data (7 Tabel)
 
-To learn more about Next.js, take a look at the following resources:
+1. **vehicles** — Profil kendaraan (kapasitas tangki, fuel bars, odometer, dll.)
+2. **trip_cycles** — Siklus perjalanan (active/reset)
+3. **telemetry_snapshots** — Snapshot spidometer & data telemetri
+4. **fuel_logs** — Log pengisian BBM
+5. **component_templates** — Template suku cadang & interval penggantian
+6. **component_installations** — Riwayat pemasangan komponen
+7. **maintenance_logs** — Log servis & bengkel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🧮 Perhitungan Deterministik
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Semua kalkulasi dilakukan di `src/services/*` dengan tipe desimal yang aman:
 
-## Deploy on Vercel
+- **ΔTRIP** = max(0, TRIP_curr − TRIP_prev)
+- **V_used** = TRIP / AVG
+- **ΔV** = V_used_curr − V_used_prev
+- **AVG_session** = ΔTRIP / ΔV (jika ΔV > 0.01 dan ΔTRIP > 0)
+- **V_remaining** = max(0, V_tank − V_used_curr)
+- **D_remaining** = V_remaining × AVG_curr
+- **Wear %** = (current_odometer − installed_odometer) / interval_km × 100%
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 🔗 Integrasi Chiflow
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **GET** — Ringkasan kas/kantong operasional (dengan graceful fallback)
+- **POST /api/v1/bot/ingest** — Sinkronisasi transaksi BBM/servis dengan idempotency key
+- **POST /api/v1/cron/check** — Scheduler untuk alert ambang batas tangki/servis
+
+## 🎨 UI
+
+- Bootstrap 5.3 + Bootstrap Icons
+- Tema gelap/terang melalui `data-bs-theme`
+- SSR-safe Bootstrap JS bundle
+- Responsif untuk desktop dan mobile
+
+## 📋 Milestone
+
+| Milestone | Deskripsi | Status |
+|-----------|-----------|--------|
+| 1 | Foundation & Schema | ✅ Selesai |
+| 2 | Deterministic Telemetry & Maintenance Engines | ⏳ Belum |
+| 3 | Chiflow Bridge & API Routes | ⏳ Belum |
+| 4 | Web UI (Bootstrap 5.3) | ⏳ Belum |
+| 5 | Container & Hermes Bot Integration | ⏳ Belum |
+
+## 🧪 Testing
+
+```bash
+# Type check
+npx tsc --noEmit
+
+# Build
+npm run build
+```
+
+## 📄 Lisensi
+
+MIT
+
+---
+
+Dokumentasi lengkap tersedia di folder `docs/`.
