@@ -2,8 +2,8 @@ import { getVehicleComponentWear, installComponent } from "@/services/maintenanc
 
 export const dynamic = "force-dynamic";
 
-const DEMO_VEHICLE_ID = "00000000-0000-0000-0000-000000000001";
-const DEMO_TEMPLATE_ID = "00000000-0000-0000-0000-000000000002";
+const DEMO_VEHICLE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
+const DEMO_TEMPLATE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
 
 export default async function Maintenance() {
   const wearData = await getVehicleComponentWear(DEMO_VEHICLE_ID);

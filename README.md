@@ -168,7 +168,7 @@ Semua kalkulasi dilakukan di `src/services/*` dengan tipe desimal yang aman:
 | 2 | Deterministic Telemetry & Maintenance Engines | ✅ Selesai |
 | 3 | Chiflow Bridge & API Routes | ✅ Selesai |
 | 4 | Web UI (Bootstrap 5.3) | ✅ Selesai |
-| 5 | Container & Hermes Bot Integration | ⏳ Belum |
+| 5 | Container & Hermes Bot Integration | ✅ Selesai |
 
 ## 🧪 Testing
 

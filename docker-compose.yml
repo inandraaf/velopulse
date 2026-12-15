@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: velopulse-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: velopulse
+    ports:
+      - "5432:5432"
+    volumes:
+      - velopulse_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d velopulse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: velopulse-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:root@db:5432/velopulse"
+      CHIFLOW_API_BASE_URL: "${CHIFLOW_API_BASE_URL:-https://api.chiflow.example.com}"
+      CHIFLOW_API_KEY: "${CHIFLOW_API_KEY:-your-chiflow-api-key}"
+      CRON_SECRET: "${CRON_SECRET:-your-cron-secret}"
+      NEXT_PUBLIC_APP_NAME: "${NEXT_PUBLIC_APP_NAME:-VeloPulse}"
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: "0.0.0.0"
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  velopulse_db_data:

@@ -30,6 +30,7 @@
 | `docs/07-ui-specification.md` | Spesifikasi UI Bootstrap 5.3 | Selesai |
 | `docs/08-milestone-breakdown.md` | Panduan eksekusi milestone | Selesai |
 | `docs/09-acceptance-criteria.md` | Kriteria selesai | Selesai |
+| `docs/10-hermes-discord-bot.md` | Panduan integrasi Hermes Bot Discord | Selesai |
 | `docs/PROGRESS_LOG.md` | Log perubahan & progres | Selesai |
 
 ### Milestone 1 — Foundation & Schema (Selesai)
@@ -54,6 +55,19 @@ Milestone 2 — Deterministic Telemetry & Maintenance Engines:
 1. Implementasikan `telemetry.service.ts`
 2. Implementasikan `maintenance.service.ts`
 3. Unit test untuk edge cases
+
+## 2026-12-15 — Milestone 5 Selesai: Container & Hermes Bot Integration
+
+### Milestone 5 — Container & Hermes Bot Integration (Selesai)
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Dockerfile | Multi-stage build (builder + runner) dengan standalone output, non-root user | Selesai |
+| docker-compose.yml | App + PostgreSQL 16, healthcheck, volume persistence, env vars | Selesai |
+| next.config.ts | `output: "standalone"` untuk Docker standalone build | Selesai |
+| docs/10-hermes-discord-bot.md | Panduan integrasi Hermes Bot Discord (slash commands, contoh kode, Docker) | Selesai |
+| Verifikasi `tsc --noEmit` | Lolos tanpa error | Selesai |
+| Verifikasi `next build` | Berhasil tanpa error (standalone output) | Selesai |
+| Verifikasi `npm test` | 25/25 Vitest tests lolos | Selesai |
 
 ### Catatan
 Semua dokumen di folder `docs/` merupakan pecahan dari PRD VeloPulse untuk memudahkan eksekusi tahap demi tahap.

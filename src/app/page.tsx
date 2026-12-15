@@ -2,7 +2,7 @@ import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
 
 export const dynamic = "force-dynamic";
 
-const DEMO_VEHICLE_ID = "00000000-0000-0000-0000-000000000001";
+const DEMO_VEHICLE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
 
 export default async function Home() {
   const summary = await getVehicleTelemetrySummary(DEMO_VEHICLE_ID);
