@@ -1,0 +1,144 @@
+import { pgTable, uuid, text, numeric, integer, timestamp, boolean, pgEnum, jsonb } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+
+// Enums
+export const tripCycleStatusEnum = pgEnum("trip_cycle_status", ["active", "reset"]);
+export const componentInstallationStatusEnum = pgEnum("component_installation_status", ["active", "replaced"]);
+export const chiflowSyncStatusEnum = pgEnum("chiflow_sync_status", ["pending", "synced", "failed"]);
+
+// 1. vehicles
+export const vehicles = pgTable("vehicles", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  plate_number: text("plate_number").notNull(),
+  tank_capacity_liters: numeric("tank_capacity_liters", { precision: 10, scale: 2 }).notNull(),
+  fuel_bars_max: integer("fuel_bars_max").notNull().default(10),
+  current_odometer_km: numeric("current_odometer_km", { precision: 10, scale: 2 }).notNull().default("0"),
+  last_known_fuel_price_idr: numeric("last_known_fuel_price_idr", { precision: 15, scale: 0 }).notNull().default("0"),
+  chiflow_account_id: text("chiflow_account_id"),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 2. trip_cycles
+export const tripCycles = pgTable("trip_cycles", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  started_at: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  ended_at: timestamp("ended_at", { withTimezone: true }),
+  start_odometer_km: numeric("start_odometer_km", { precision: 10, scale: 2 }).notNull(),
+  latest_trip_km: numeric("latest_trip_km", { precision: 10, scale: 2 }).notNull().default("0"),
+  latest_avg_km_per_l: numeric("latest_avg_km_per_l", { precision: 10, scale: 2 }),
+  latest_fuel_bars: integer("latest_fuel_bars").default(0),
+  status: tripCycleStatusEnum("status").notNull().default("active"),
+});
+
+// 3. telemetry_snapshots
+export const telemetrySnapshots = pgTable("telemetry_snapshots", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  trip_cycle_id: uuid("trip_cycle_id").references(() => tripCycles.id).notNull(),
+  recorded_at: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+  odometer_km: numeric("odometer_km", { precision: 10, scale: 2 }).notNull(),
+  trip_km: numeric("trip_km", { precision: 10, scale: 2 }).notNull(),
+  avg_km_per_l: numeric("avg_km_per_l", { precision: 10, scale: 2 }).notNull(),
+  fuel_bars: integer("fuel_bars").notNull(),
+  session_distance_km: numeric("session_distance_km", { precision: 10, scale: 2 }).notNull().default("0"),
+  session_fuel_liters: numeric("session_fuel_liters", { precision: 10, scale: 2 }).notNull().default("0"),
+  session_avg_km_per_l: numeric("session_avg_km_per_l", { precision: 10, scale: 2 }),
+  estimated_remaining_liters: numeric("estimated_remaining_liters", { precision: 10, scale: 2 }).notNull().default("0"),
+  estimated_remaining_km: numeric("estimated_remaining_km", { precision: 10, scale: 2 }).notNull().default("0"),
+  source: text("source").notNull().default("web"),
+  raw_input: jsonb("raw_input"),
+  idempotency_key: text("idempotency_key").notNull().unique(),
+});
+
+// 4. fuel_logs
+export const fuelLogs = pgTable("fuel_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  trip_cycle_id: uuid("trip_cycle_id").references(() => tripCycles.id),
+  filled_at: timestamp("filled_at", { withTimezone: true }).defaultNow().notNull(),
+  odometer_km: numeric("odometer_km", { precision: 10, scale: 2 }).notNull(),
+  liters: numeric("liters", { precision: 10, scale: 2 }).notNull(),
+  price_per_liter_idr: numeric("price_per_liter_idr", { precision: 15, scale: 0 }).notNull(),
+  total_cost_idr: numeric("total_cost_idr", { precision: 15, scale: 0 }).notNull(),
+  is_full_tank: boolean("is_full_tank").notNull().default(false),
+  chiflow_sync_status: chiflowSyncStatusEnum("chiflow_sync_status").notNull().default("pending"),
+  idempotency_key: text("idempotency_key").notNull().unique(),
+});
+
+// 5. component_templates
+export const componentTemplates = pgTable("component_templates", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  interval_km: numeric("interval_km", { precision: 10, scale: 2 }).notNull(),
+  interval_months: integer("interval_months").notNull(),
+  load_multiplier: numeric("load_multiplier", { precision: 5, scale: 2 }).notNull().default("1.00"),
+  is_active: boolean("is_active").notNull().default(true),
+});
+
+// 6. component_installations
+export const componentInstallations = pgTable("component_installations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  template_id: uuid("template_id").references(() => componentTemplates.id).notNull(),
+  installed_at: timestamp("installed_at", { withTimezone: true }).defaultNow().notNull(),
+  installed_odometer_km: numeric("installed_odometer_km", { precision: 10, scale: 2 }).notNull(),
+  next_due_odometer_km: numeric("next_due_odometer_km", { precision: 10, scale: 2 }).notNull(),
+  status: componentInstallationStatusEnum("status").notNull().default("active"),
+});
+
+// 7. maintenance_logs
+export const maintenanceLogs = pgTable("maintenance_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
+  serviced_at: timestamp("serviced_at", { withTimezone: true }).defaultNow().notNull(),
+  odometer_km: numeric("odometer_km", { precision: 10, scale: 2 }).notNull(),
+  workshop_name: text("workshop_name").notNull(),
+  total_cost_idr: numeric("total_cost_idr", { precision: 15, scale: 0 }).notNull(),
+  notes: text("notes"),
+  chiflow_sync_status: chiflowSyncStatusEnum("chiflow_sync_status").notNull().default("pending"),
+  idempotency_key: text("idempotency_key").notNull().unique(),
+});
+
+// Relations
+export const vehiclesRelations = relations(vehicles, ({ many }) => ({
+  tripCycles: many(tripCycles),
+  telemetrySnapshots: many(telemetrySnapshots),
+  fuelLogs: many(fuelLogs),
+  componentTemplates: many(componentTemplates),
+  componentInstallations: many(componentInstallations),
+  maintenanceLogs: many(maintenanceLogs),
+}));
+
+export const tripCyclesRelations = relations(tripCycles, ({ one, many }) => ({
+  vehicle: one(vehicles, { fields: [tripCycles.vehicle_id], references: [vehicles.id] }),
+  telemetrySnapshots: many(telemetrySnapshots),
+  fuelLogs: many(fuelLogs),
+}));
+
+export const telemetrySnapshotsRelations = relations(telemetrySnapshots, ({ one }) => ({
+  vehicle: one(vehicles, { fields: [telemetrySnapshots.vehicle_id], references: [vehicles.id] }),
+  tripCycle: one(tripCycles, { fields: [telemetrySnapshots.trip_cycle_id], references: [tripCycles.id] }),
+}));
+
+export const fuelLogsRelations = relations(fuelLogs, ({ one }) => ({
+  vehicle: one(vehicles, { fields: [fuelLogs.vehicle_id], references: [vehicles.id] }),
+  tripCycle: one(tripCycles, { fields: [fuelLogs.trip_cycle_id], references: [tripCycles.id] }),
+}));
+
+export const componentTemplatesRelations = relations(componentTemplates, ({ one, many }) => ({
+  vehicle: one(vehicles, { fields: [componentTemplates.vehicle_id], references: [vehicles.id] }),
+  componentInstallations: many(componentInstallations),
+}));
+
+export const componentInstallationsRelations = relations(componentInstallations, ({ one }) => ({
+  vehicle: one(vehicles, { fields: [componentInstallations.vehicle_id], references: [vehicles.id] }),
+  template: one(componentTemplates, { fields: [componentInstallations.template_id], references: [componentTemplates.id] }),
+}));
+
+export const maintenanceLogsRelations = relations(maintenanceLogs, ({ one }) => ({
+  vehicle: one(vehicles, { fields: [maintenanceLogs.vehicle_id], references: [vehicles.id] }),
+}));
