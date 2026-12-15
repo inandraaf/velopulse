@@ -1,69 +1,174 @@
-import Image from "next/image";
+import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+const DEMO_VEHICLE_ID = "00000000-0000-0000-0000-000000000001";
+
+export default async function Home() {
+  const summary = await getVehicleTelemetrySummary(DEMO_VEHICLE_ID);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="container-fluid mt-4">
+      <div className="row mb-4">
+        <div className="col-12">
+          <h2 className="text-white">Dashboard VeloPulse</h2>
+          <p className="text-muted">Ringkasan telemetri dan estimasi sisa bahan bakar</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+
+      {!summary ? (
+        <div className="row justify-content-center">
+          <div className="col-md-6">
+            <div className="card bg-secondary text-white">
+              <div className="card-body text-center py-5">
+                <i className="bi bi-exclamation-triangle display-4 mb-3"></i>
+                <h3 className="card-title">Belum ada data kendaraan</h3>
+                <p className="card-text">
+                  Silakan tambahkan data kendaraan dan ingest telemetri terlebih dahulu.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
+      ) : (
+        <>
+          <div className="row mb-4">
+            <div className="col-md-3">
+              <div className="card bg-primary text-white h-100">
+                <div className="card-body">
+                  <h6 className="card-title text-opacity-75">Odometer Saat Ini</h6>
+                  <h3 className="card-text mb-0">{summary.currentOdometerKm.toFixed(2)} km</h3>
+                </div>
+              </div>
+            </div>
+            <div className="col-md-3">
+              <div className="card bg-info text-white h-100">
+                <div className="card-body">
+                  <h6 className="card-title text-opacity-75">Trip Terkini</h6>
+                  <h3 className="card-text mb-0">{summary.latestTripKm.toFixed(2)} km</h3>
+                </div>
+              </div>
+            </div>
+            <div className="col-md-3">
+              <div className="card bg-success text-white h-100">
+                <div className="card-body">
+                  <h6 className="card-title text-opacity-75">Avg Konsumsi</h6>
+                  <h3 className="card-text mb-0">
+                    {summary.latestAvgKmPerL ? summary.latestAvgKmPerL.toFixed(2) : "-"} km/L
+                  </h3>
+                </div>
+              </div>
+            </div>
+            <div className="col-md-3">
+              <div className="card bg-warning text-dark h-100">
+                <div className="card-body">
+                  <h6 className="card-title text-opacity-75">Sisa Bahan Bakar</h6>
+                  <h3 className="card-text mb-0">{summary.estimatedRemainingLiters.toFixed(2)} L</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="row mb-4">
+            <div className="col-md-6">
+              <div className="card h-100">
+                <div className="card-header bg-dark text-white">
+                  <h5 className="mb-0">Estimasi Jarak Tempuh</h5>
+                </div>
+                <div className="card-body">
+                  <div className="d-flex align-items-center mb-3">
+                    <span className="badge bg-primary me-2">{summary.estimatedRemainingKm.toFixed(2)} km</span>
+                    <span className="text-muted">jarak yang masih dapat ditempuh</span>
+                  </div>
+                  <div className="progress" style={{ height: "25px" }}>
+                    <div
+                      className="progress-bar bg-success"
+                      role="progressbar"
+                      style={{
+                        width: Math.min(
+                          (summary.estimatedRemainingKm / 100) * 100,
+                          100
+                        ),
+                      }}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="col-md-6">
+              <div className="card h-100">
+                <div className="card-header bg-dark text-white">
+                  <h5 className="mb-0">Status Bahan Bakar</h5>
+                </div>
+                <div className="card-body">
+                  <div className="d-flex align-items-center mb-3">
+                    <span className="badge bg-secondary me-2">{summary.latestFuelBars} bar</span>
+                    <span className="text-muted">tangki saat ini</span>
+                  </div>
+                  <div className="progress" style={{ height: "25px" }}>
+                    <div
+                      className="progress-bar bg-info"
+                      role="progressbar"
+                      style={{ width: (summary.latestFuelBars / 10) * 100 }}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="col-12">
+              <div className="card h-100">
+                <div className="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                  <h5 className="mb-0">Informasi Terkini</h5>
+                  <span className="badge bg-secondary">
+                    {summary.lastRecordedAt ? new Date(summary.lastRecordedAt).toLocaleString("id-ID") : "-"}
+                  </span>
+                </div>
+                <div className="card-body">
+                  <table className="table table-dark table-striped">
+                    <thead>
+                      <tr>
+                        <th>Parameter</th>
+                        <th>Nilai</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Vehicle ID</td>
+                        <td>{summary.vehicleId}</td>
+                      </tr>
+                      <tr>
+                        <td>Odometer Saat Ini</td>
+                        <td>{summary.currentOdometerKm.toFixed(2)} km</td>
+                      </tr>
+                      <tr>
+                        <td>Trip Terkini</td>
+                        <td>{summary.latestTripKm.toFixed(2)} km</td>
+                      </tr>
+                      <tr>
+                        <td>Rata-rata Konsumsi</td>
+                        <td>
+                          {summary.latestAvgKmPerL ? summary.latestAvgKmPerL.toFixed(2) : "-"} km/L
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Sisa Bahan Bakar</td>
+                        <td>{summary.estimatedRemainingLiters.toFixed(2)} L</td>
+                      </tr>
+                      <tr>
+                        <td>Estimasi Jarak Tempuh</td>
+                        <td>{summary.estimatedRemainingKm.toFixed(2)} km</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
