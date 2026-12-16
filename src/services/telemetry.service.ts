@@ -220,6 +220,10 @@ async function getTelemetryCalculation(
  */
 export interface VehicleTelemetrySummary {
   vehicleId: string;
+  name: string;
+  merk: string;
+  tipe: string;
+  plateNumber: string;
   currentOdometerKm: number;
   latestTripKm: number;
   latestAvgKmPerL: number | null;
@@ -234,6 +238,10 @@ export async function getVehicleTelemetrySummary(
 ): Promise<VehicleTelemetrySummary | null> {
   const vehicle = await db
     .select({
+      name: vehicles.name,
+      merk: vehicles.merk,
+      tipe: vehicles.tipe,
+      plateNumber: vehicles.plate_number,
       currentOdometerKm: vehicles.current_odometer_km,
     })
     .from(vehicles)
@@ -271,6 +279,10 @@ export async function getVehicleTelemetrySummary(
 
   return {
     vehicleId,
+    name: vehicle[0].name,
+    merk: vehicle[0].merk,
+    tipe: vehicle[0].tipe,
+    plateNumber: vehicle[0].plateNumber,
     currentOdometerKm: Number(vehicle[0].currentOdometerKm),
     latestTripKm: tripCycle.length > 0 ? Number(tripCycle[0].latestTripKm) : 0,
     latestAvgKmPerL:

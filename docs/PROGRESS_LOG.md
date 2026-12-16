@@ -71,3 +71,61 @@ Milestone 2 — Deterministic Telemetry & Maintenance Engines:
 
 ### Catatan
 Semua dokumen di folder `docs/` merupakan pecahan dari PRD VeloPulse untuk memudahkan eksekusi tahap demi tahap.
+
+## 2026-12-16 — Redesign UI Bootstrap 5 + Identitas Visual
+
+### Ringkasan
+Seluruh antarmuka dirombak ulang di atas Bootstrap 5.3 dengan design system sendiri
+(`--vp-*` token yang dipetakan ke `--bs-*`), shell responsif baru (sidebar + topbar),
+dan logo VeloPulse terpasang di sidebar serta halaman login.
+
+### Design System — `src/app/globals.css`
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Token warna `--vp-*` | Palet gelap hangat + aksen oranye (`#ff8a3d` / `#c2410c`), sengaja dibedakan dari palet biru Chiflow (`#1f4fd8`) | Selesai |
+| Pemetaan Bootstrap | `--bs-primary-rgb`, `--bs-success-rgb`, `--bs-warning-rgb`, `--bs-danger-rgb`, `--bs-info-rgb` di-remap agar utility `.bg-*` & `.btn-*` ikut palet kustom | Selesai |
+| Perbaikan urutan impor CSS | `layout.tsx` diubah ke Bootstrap → Bootstrap Icons → `globals.css`; sebelumnya token kustom tertimpa Bootstrap | Selesai |
+| Komponen | Kartu statistik, badge soft, tabel, progress, form, alert, empty/loading state, utility tabular-nums | Selesai |
+| Kontras aksesibilitas | `--vp-text-dim` dinaikkan ke `#9c8d7e`; seluruh teks lolos WCAG AA (≥ 4.5:1) | Selesai |
+| Responsif | Breakpoint 991.98px (sidebar off-canvas) & 575.98px; `prefers-reduced-motion` | Selesai |
+
+### Shell & Navigasi
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| `src/components/layout/ClientShell.tsx` | State `sidebarOpen`, auto-close via `matchMedia(min-width: 992px)`, backdrop, area konten | Selesai |
+| `src/components/layout/Sidebar.tsx` | Grup menu "Menu" & "Integrasi", avatar inisial, tombol keluar, logo horizontal | Selesai |
+| `src/components/layout/Topbar.tsx` | Sticky topbar, judul per halaman, hamburger mobile, aksi Sync Chiflow | Selesai |
+| Hapus komponen lama | `src/components/Navbar.tsx` dan `src/components/bootstrap/BootstrapScript.tsx` dihapus | Selesai |
+
+### Halaman
+| Halaman | Perubahan | Status |
+|---------|-----------|--------|
+| `/` Dashboard | 4 kartu metrik, 2 kartu progress ber-aria, daftar informasi terkini, kartu status kendaraan | Selesai |
+| `/maintenance` | 3 kartu statistik, form pemasangan komponen, legenda keausan, tabel dengan tone badge | Selesai |
+| `/logs` | 3 kartu statistik, 3 kartu aksi, tabel telemetri | Selesai |
+| `/vehicles` | Form tambah/ubah kendaraan + tabel kendaraan | Selesai |
+| `/signin` | Kartu login terpusat, logo vertikal, state loading & error | Selesai |
+
+### Identitas Visual (Logo)
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Aset logo | `public/images/logo-velopulse-horizontal.png` (2688×1512) & `logo-velopulse-vertical.png` (1080×1080) | Selesai |
+| Sidebar | `next/image` + `.sidebar-brand-logo` 172×38, `object-fit: cover`, `object-position: center 51.2%` untuk memotong padding kosong PNG | Selesai |
+| Halaman login | `next/image` + `.signin-brand-logo` 104×104, `object-fit: contain`, terpusat di atas judul | Selesai |
+| Pembersihan CSS | `.sidebar-brand-mark`, `.sidebar-brand-name`, `.sidebar-brand-sub` dihapus | Selesai |
+
+### Verifikasi
+| Cek | Hasil |
+|-----|-------|
+| `npx tsc --noEmit` | Lolos tanpa error |
+| `npm run build` | Berhasil, 8/8 halaman ter-render |
+| `npm run lint` | 0 error, 8 warning (pre-existing) |
+| Audit kontras | Semua elemen teks ≥ 4.5:1 (AA) |
+| Scan warna bawaan Bootstrap | Tidak ada `rgb(13,110,253)`, `rgb(25,135,84)`, `rgb(255,193,7)`, `rgb(220,53,69)` tersisa |
+| Responsif | 0 overflow horizontal pada 1440px & 390px; sidebar off-canvas aktif di 390px |
+| Logo | Sidebar 172×38 tanpa clipping; login 104×104 `contain`; 0 overflow horizontal |
+
+### Langkah Berikutnya
+1. Tambah unit test untuk `fuel-estimation.service.ts` dan `vehicle.service.ts`
+2. Audit aksesibilitas keyboard pada drawer sidebar
+3. Siapkan screenshot/dokumentasi UI untuk `docs/07-ui-specification.md`

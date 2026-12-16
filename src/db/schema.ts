@@ -10,6 +10,8 @@ export const chiflowSyncStatusEnum = pgEnum("chiflow_sync_status", ["pending", "
 export const vehicles = pgTable("vehicles", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
+  merk: text("merk").notNull().default(""),
+  tipe: text("tipe").notNull().default(""),
   plate_number: text("plate_number").notNull(),
   tank_capacity_liters: numeric("tank_capacity_liters", { precision: 10, scale: 2 }).notNull(),
   fuel_bars_max: integer("fuel_bars_max").notNull().default(10),

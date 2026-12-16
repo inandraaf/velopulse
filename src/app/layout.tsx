@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
+import "./globals.css";
 import ClientShell from "@/components/layout/ClientShell";
 
 const geistSans = Geist({
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
   description: "Aplikasi telemetri motor, estimasi sisa bensin, dan predictive maintenance",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable}`}
       data-bs-theme="dark"
     >
-      <body className="min-h-full flex flex-col">
+      <body>
         <ClientShell>{children}</ClientShell>
       </body>
     </html>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,26 +38,38 @@ export default function SignInPage() {
   };
 
   return (
-    <div
-      className="position-fixed top-0 start-0 w-100 h-100 overflow-auto bg-dark d-flex p-3"
-      style={{ zIndex: 1050 }}
-    >
-      <div className="card shadow p-4 m-auto" style={{ width: "100%", maxWidth: "500px" }}>
-        <div className="card-body text-center mb-4">
-          <i className="bi bi-bicycle fs-1 text-primary mb-3"></i>
-          <h2 className="card-title fw-bold">Masuk ke VeloPulse</h2>
-          <p className="text-muted small">Silakan login untuk melanjutkan</p>
+    <div className="signin-screen">
+      <div className="signin-card">
+        <div className="d-flex flex-column align-items-center text-center mb-4">
+          <Image
+            src="/images/logo-velopulse-icon.png"
+            alt=""
+            width={72}
+            height={72}
+            priority
+            style={{ objectFit: "contain" }}
+          />
+          <span style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.1, color: "#fff", marginTop: 6 }}>
+            Velo<span style={{ color: "#00d9f5" }}>Pulse</span>
+          </span>
+          <span style={{ fontSize: 12, color: "#a8a29e", marginTop: 4 }}>
+            Telemetry &amp; Predictive Maintenance
+          </span>
         </div>
 
+        <h1 className="signin-title">Masuk ke akun Anda</h1>
+        <p className="signin-subtitle">Gunakan kredensial yang diberikan administrator.</p>
+
         {error && (
-          <div className="alert alert-danger mb-3" role="alert">
-            {error}
+          <div className="alert alert-danger d-flex align-items-center gap-2" role="alert">
+            <i className="bi bi-exclamation-circle" aria-hidden="true"></i>
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3 text-start">
-            <label htmlFor="email" className="form-label fw-semibold">
+        <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
+          <div>
+            <label htmlFor="email" className="form-label">
               Email
             </label>
             <input
@@ -66,12 +79,13 @@ export default function SignInPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@velopulse.com"
+              autoComplete="email"
               required
             />
           </div>
 
-          <div className="mb-4 text-start">
-            <label htmlFor="password" className="form-label fw-semibold">
+          <div>
+            <label htmlFor="password" className="form-label">
               Password
             </label>
             <input
@@ -81,24 +95,26 @@ export default function SignInPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
+              autoComplete="current-password"
               required
             />
           </div>
 
-          <button
-            type="submit"
-            className="btn btn-primary w-100 py-2 fw-semibold"
-            disabled={loading}
-          >
-            {loading ? "Memproses..." : "Masuk"}
+          <button type="submit" className="btn btn-primary w-100" disabled={loading}>
+            {loading ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Memproses…
+              </>
+            ) : (
+              "Masuk"
+            )}
           </button>
         </form>
 
-        <div className="mt-4 text-center">
-          <p className="text-muted small mb-0">
-            Belum punya akun? Hubungi administrator untuk registrasi.
-          </p>
-        </div>
+        <p className="signin-footnote">
+          Belum punya akun? Hubungi administrator untuk registrasi.
+        </p>
       </div>
     </div>
   );

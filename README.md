@@ -1,5 +1,9 @@
 # VeloPulse — Motorcycle Telemetry, Fuel Runway & Predictive Maintenance
 
+<p align="center">
+  <img src="public/images/logo-velopulse-vertical.png" alt="VeloPulse" width="180" />
+</p>
+
 Aplikasi web full-stack untuk memantau telemetri perjalanan motor, estimasi sisa bensin & proyeksi jadwal isi ulang, keausan komponen (predictive maintenance), serta integrasi dua arah dengan **Chiflow** melalui bot Discord (**Hermes Bot**).
 
 ## 🚀 Stack Teknologi
