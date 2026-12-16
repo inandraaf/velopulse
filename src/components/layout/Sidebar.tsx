@@ -20,6 +20,7 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: "bi-speedometer2" },
   { href: "/maintenance", label: "Maintenance", icon: "bi-tools" },
   { href: "/logs", label: "Logs", icon: "bi-journal-text" },
+  { href: "/api/v1/cron/check", label: "Sync Chiflow", icon: "bi-arrow-repeat", external: true },
 ];
 
 export default function Sidebar() {
@@ -27,9 +28,13 @@ export default function Sidebar() {
   const router = useRouter();
   const { data: session } = useSession();
 
+  // Hide sidebar on signin page
+  if (pathname === "/signin") {
+    return null;
+  }
+
   const handleLogout = async () => {
     await signOut({ callbackUrl: "/signin" });
-    router.refresh();
   };
 
   return (
@@ -44,15 +49,28 @@ export default function Sidebar() {
         <ul className="list-unstyled">
           {navItems.map((item) => (
             <li key={item.href} className="mb-1">
-              <Link
-                href={item.href}
-                className={`sidebar-link d-flex align-items-center px-3 py-2 rounded ${
-                  pathname === item.href ? "active" : ""
-                }`}
-              >
-                <i className={`bi ${item.icon} me-3 sidebar-icon`}></i>
-                <span>{item.label}</span>
-              </Link>
+              {item.external ? (
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`sidebar-link d-flex align-items-center justify-content-between px-3 py-2 rounded ${pathname === item.href ? "active" : ""} text-white text-decoration-none`}
+                >
+                  <span className="d-flex align-items-center">
+                    <i className={`bi ${item.icon} me-3 sidebar-icon`}></i>
+                    <span>{item.label}</span>
+                  </span>
+                  <i className="bi bi-box-arrow-up-right opacity-75"></i>
+                </a>
+              ) : (
+                <Link
+                  href={item.href}
+                  className={`sidebar-link d-flex align-items-center px-3 py-2 rounded ${pathname === item.href ? "active" : ""}`}
+                >
+                  <i className={`bi ${item.icon} me-3 sidebar-icon`}></i>
+                  <span>{item.label}</span>
+                </Link>
+              )}
             </li>
           ))}
         </ul>
@@ -72,18 +90,6 @@ export default function Sidebar() {
           <i className="bi bi-box-arrow-right me-2"></i>
           Keluar
         </button>
-        <Link
-          href="/api/v1/cron/check"
-          className="d-flex align-items-center justify-content-between text-decoration-none text-white small py-2 border-bottom mb-2"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span>
-            <i className="bi bi-arrow-repeat me-2"></i>
-            <span>Sync Chiflow</span>
-          </span>
-          <i className="bi bi-box-arrow-up-right opacity-75"></i>
-        </Link>
       </div>
     </aside>
   );
