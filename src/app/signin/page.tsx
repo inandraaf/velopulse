@@ -39,8 +39,8 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-vh-100 bg-dark d-flex flex-column">
-      <div className="card shadow p-4 flex-fill" style={{ width: "100%" }}>
+    <div className="min-vh-100 bg-dark d-flex align-items-center justify-content-center py-4">
+      <div className="card shadow p-4" style={{ width: "100%", maxWidth: "500px" }}>
         <div className="card-body text-center mb-4">
           <i className="bi bi-bicycle fs-1 text-primary mb-3"></i>
           <h2 className="card-title fw-bold">Masuk ke VeloPulse</h2>
