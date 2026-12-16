@@ -23,6 +23,7 @@ html, body {
   background: var(--vp-bg-body);
   color: var(--vp-text-muted);
   font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
   min-height: 100vh;
   margin: 0;
   padding: 0;
