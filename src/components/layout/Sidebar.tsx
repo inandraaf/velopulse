@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 
 declare module "next-auth" {
@@ -24,7 +24,13 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session } = useSession();
+
+  const handleLogout = async () => {
+    await signOut({ callbackUrl: "/signin" });
+    router.refresh();
+  };
 
   return (
     <aside className="sidebar">
@@ -60,7 +66,7 @@ export default function Sidebar() {
           </div>
         )}
         <button
-          onClick={() => signOut({ callbackUrl: "/signin" })}
+          onClick={handleLogout}
           className="btn btn-outline-danger w-100 py-2 text-sm"
         >
           <i className="bi bi-box-arrow-right me-2"></i>
@@ -68,12 +74,15 @@ export default function Sidebar() {
         </button>
         <Link
           href="/api/v1/cron/check"
-          className="d-flex align-items-center text-decoration-none text-white small mt-2"
+          className="d-flex align-items-center justify-content-between text-decoration-none text-white small py-2 border-bottom mb-2"
           target="_blank"
           rel="noopener noreferrer"
         >
-          <i className="bi bi-arrow-repeat me-2"></i>
-          <span>Sync Chiflow</span>
+          <span>
+            <i className="bi bi-arrow-repeat me-2"></i>
+            <span>Sync Chiflow</span>
+          </span>
+          <i className="bi bi-box-arrow-up-right opacity-75"></i>
         </Link>
       </div>
     </aside>
