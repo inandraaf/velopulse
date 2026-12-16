@@ -2,8 +2,7 @@
 
 import { signIn } from "next-auth/react";
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 export default function SignInPage() {
   const [email, setEmail] = useState("");
@@ -11,7 +10,6 @@ export default function SignInPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const pathname = usePathname();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,8 +37,11 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-vh-100 bg-dark d-flex align-items-center justify-content-center py-4">
-      <div className="card shadow p-4" style={{ width: "100%", maxWidth: "500px" }}>
+    <div
+      className="position-fixed top-0 start-0 w-100 h-100 overflow-auto bg-dark d-flex p-3"
+      style={{ zIndex: 1050 }}
+    >
+      <div className="card shadow p-4 m-auto" style={{ width: "100%", maxWidth: "500px" }}>
         <div className="card-body text-center mb-4">
           <i className="bi bi-bicycle fs-1 text-primary mb-3"></i>
           <h2 className="card-title fw-bold">Masuk ke VeloPulse</h2>
@@ -53,7 +54,7 @@ export default function SignInPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="needs-validation" noValidate>
+        <form onSubmit={handleSubmit}>
           <div className="mb-3 text-start">
             <label htmlFor="email" className="form-label fw-semibold">
               Email
@@ -67,7 +68,6 @@ export default function SignInPage() {
               placeholder="admin@velopulse.com"
               required
             />
-            <div className="invalid-feedback">Masukkan email yang valid</div>
           </div>
 
           <div className="mb-4 text-start">
@@ -83,7 +83,6 @@ export default function SignInPage() {
               placeholder="••••••••"
               required
             />
-            <div className="invalid-feedback">Masukkan password</div>
           </div>
 
           <button
