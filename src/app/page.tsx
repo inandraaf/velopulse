@@ -41,7 +41,7 @@ export default async function Home() {
   const summary = await getVehicleTelemetrySummary(DEMO_VEHICLE_ID);
 
   return (
-    <div className="container-fluid">
+    <>
       {/* Header */}
       <div className="row mb-4">
         <div className="col-12">
@@ -230,6 +230,6 @@ export default async function Home() {
           </div>
         </>
       )}
-    </div>
+    </>
   );
 }

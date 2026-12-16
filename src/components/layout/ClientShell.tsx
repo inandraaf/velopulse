@@ -9,7 +9,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     <SessionProvider>
       <div className="app-shell d-flex">
         <Sidebar />
-        <main className="flex-grow-1 d-flex flex-column">
+        <main className="flex-grow-1 d-flex flex-column p-3">
           <BootstrapScript />
           {children}
         </main>
