@@ -2,6 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
+
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      role: string;
+      name?: string | null;
+      email?: string | null;
+      image?: string | null;
+    };
+  }
+}
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: "bi-speedometer2" },
@@ -11,6 +24,7 @@ const navItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { data: session } = useSession();
 
   return (
     <aside className="sidebar">
@@ -38,9 +52,23 @@ export default function Sidebar() {
         </ul>
       </nav>
       <div className="sidebar-footer mt-auto p-3 border-top">
+        {session?.user && (
+          <div className="user-info mb-3">
+            <div className="text-white small fw-semibold">{session.user.name}</div>
+            <div className="text-muted small">{session.user.email}</div>
+            <div className="text-success small fw-semibold">{session.user.role}</div>
+          </div>
+        )}
+        <button
+          onClick={() => signOut({ callbackUrl: "/signin" })}
+          className="btn btn-outline-danger w-100 py-2 text-sm"
+        >
+          <i className="bi bi-box-arrow-right me-2"></i>
+          Keluar
+        </button>
         <Link
           href="/api/v1/cron/check"
-          className="d-flex align-items-center text-decoration-none text-white small"
+          className="d-flex align-items-center text-decoration-none text-white small mt-2"
           target="_blank"
           rel="noopener noreferrer"
         >

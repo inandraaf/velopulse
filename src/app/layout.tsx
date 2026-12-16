@@ -3,8 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
-import Sidebar from "@/components/layout/Sidebar";
-import BootstrapScript from "@/components/bootstrap/BootstrapScript";
+import ClientShell from "@/components/layout/ClientShell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,13 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-bs-theme="dark"
     >
       <body className="min-h-full flex flex-col">
-        <div className="app-shell d-flex">
-          <Sidebar />
-          <main className="flex-grow-1 d-flex flex-column">
-            <BootstrapScript />
-            {children}
-          </main>
-        </div>
+        <ClientShell>{children}</ClientShell>
       </body>
     </html>
   );
