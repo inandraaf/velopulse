@@ -24,3 +24,217 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* ===== VeloPulse Custom Design System ===== */
+:root {
+  --vp-primary: #0d6efd;
+  --vp-primary-dark: #0a58ca;
+  --vp-bg-body: #0f172a;
+  --vp-bg-sidebar: #1e293b;
+  --vp-bg-card: #1e293b;
+  --vp-text-muted: #94a3b8;
+  --vp-border: #334155;
+  --vp-radius: 0.75rem;
+  --vp-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --vp-transition: all 0.2s ease;
+}
+
+.app-shell {
+  height: 100vh;
+  display: flex;
+}
+
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--vp-bg-sidebar);
+  border-right: 1px solid var(--vp-border);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
+.sidebar-brand {
+  padding: 1.5rem 1.25rem;
+  border-bottom: 1px solid var(--vp-border);
+}
+
+.sidebar-brand .fw-bold {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.sidebar-nav {
+  padding: 1rem 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sidebar-link {
+  color: var(--vp-text-muted) !important;
+  transition: var(--vp-transition);
+  border: none;
+}
+
+.sidebar-link:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-link.active {
+  color: #ffffff !important;
+  background: var(--vp-primary);
+}
+
+.sidebar-icon {
+  width: 1.25rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.sidebar-footer {
+  font-size: 0.875rem;
+}
+
+main.flex-grow-1 {
+  background: var(--vp-bg-body);
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+main.flex-grow-1 > .container-fluid {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+}
+
+.card {
+  background: var(--vp-bg-card);
+  border: 1px solid var(--vp-border);
+  border-radius: var(--vp-radius);
+  box-shadow: var(--vp-shadow);
+  transition: var(--vp-transition);
+}
+
+.card:hover {
+  box-shadow: 0 8px 12px -1px rgba(0, 0, 0, 0.15);
+}
+
+.card-header {
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid var(--vp-border);
+  border-top-left-radius: var(--vp-radius);
+  border-top-right-radius: var(--vp-radius);
+  font-weight: 600;
+}
+
+.card-body {
+  border-bottom-left-radius: var(--vp-radius);
+  border-bottom-right-radius: var(--vp-radius);
+}
+
+.btn {
+  border-radius: 0.5rem;
+  font-weight: 500;
+  transition: var(--vp-transition);
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.form-control {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--vp-border);
+  color: #ffffff;
+  border-radius: 0.5rem;
+}
+
+.form-control:focus {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--vp-primary);
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+  color: #ffffff;
+}
+
+.form-label {
+  color: #cbd5e1;
+  font-weight: 500;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+
+.table {
+  color: #e2e8f0;
+}
+
+.table-dark {
+  --bs-table-bg: var(--vp-bg-card);
+  --bs-table-accent-bg: rgba(255, 255, 255, 0.03);
+}
+
+.table th {
+  color: var(--vp-text-muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--vp-border);
+}
+
+.table td {
+  border-bottom: 1px solid var(--vp-border);
+  vertical-align: middle;
+}
+
+.progress {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 0.5rem;
+  height: 10px !important;
+}
+
+.progress-bar {
+  border-radius: 0.5rem;
+  transition: width 0.5s ease;
+}
+
+.badge {
+  font-weight: 500;
+  border-radius: 0.5rem;
+}
+
+.alert {
+  border: none;
+  border-radius: var(--vp-radius);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.text-muted {
+  color: var(--vp-text-muted) !important;
+}
+
+.container-fluid {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Responsive: hide sidebar on mobile, show overlay */
+@media (max-width: 991.98px) {
+  .sidebar {
+    position: fixed;
+    left: -100%;
+    z-index: 1050;
+    transition: left 0.3s ease;
+    box-shadow: var(--vp-shadow);
+  }
+
+  main.flex-grow-1 {
+    padding: 1rem;
+  }
+}
