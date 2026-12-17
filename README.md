@@ -32,6 +32,8 @@ velopulse/
 │   ├── 07-ui-specification.md
 │   ├── 08-milestone-breakdown.md
 │   ├── 09-acceptance-criteria.md
+│   ├── 10-hermes-discord-bot.md
+│   ├── 11-chiflow-receiver-spec.md
 │   └── PROGRESS_LOG.md
 ├── src/
 │   ├── app/                       # Next.js App Router
@@ -159,10 +161,20 @@ Semua kalkulasi dilakukan di `src/services/*` dengan tipe desimal yang aman:
 
 ## 🎨 UI
 
-- Bootstrap 5.3 + Bootstrap Icons
-- Tema gelap/terang melalui `data-bs-theme`
-- SSR-safe Bootstrap JS bundle
-- Responsif untuk desktop dan mobile
+- Bootstrap 5.3 + Bootstrap Icons dengan design system kustom (`--vp-*` token dipetakan ke `--bs-*`)
+- Tema gelap hangat dengan aksen oranye (`#ff8a3d` / `#c2410c`), dibedakan dari palet biru Chiflow
+- Shell responsif: sidebar tetap di desktop, off-canvas drawer di bawah 992px
+- Logo VeloPulse: horizontal di sidebar, vertikal di halaman login (via `next/image`)
+- Kontras teks memenuhi WCAG AA (≥ 4.5:1) dan mendukung `prefers-reduced-motion`
+
+## 🔌 Integrasi Chiflow (Penerima Data)
+
+Spesifikasi endpoint yang harus disediakan oleh Chiflow agar VeloPulse dapat mengirim data transaksi BBM & servis:
+
+- **POST /api/v1/bot/ingest** — Terima sinkronisasi transaksi BBM/servis dengan idempotency key
+- **GET /api/v1/wallet/summary** — Ringkasan kas/kantong operasional (opsional, fase lanjutan)
+
+Detail lengkap ada di `docs/11-chiflow-receiver-spec.md`.
 
 ## 📋 Milestone
 

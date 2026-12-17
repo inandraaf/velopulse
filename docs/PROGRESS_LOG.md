@@ -31,6 +31,7 @@
 | `docs/08-milestone-breakdown.md` | Panduan eksekusi milestone | Selesai |
 | `docs/09-acceptance-criteria.md` | Kriteria selesai | Selesai |
 | `docs/10-hermes-discord-bot.md` | Panduan integrasi Hermes Bot Discord | Selesai |
+| `docs/11-chiflow-receiver-spec.md` | Spesifikasi penerima data Chiflow (kontrak API untuk VeloPulse) | Selesai |
 | `docs/PROGRESS_LOG.md` | Log perubahan & progres | Selesai |
 
 ### Milestone 1 — Foundation & Schema (Selesai)
@@ -129,3 +130,22 @@ dan logo VeloPulse terpasang di sidebar serta halaman login.
 1. Tambah unit test untuk `fuel-estimation.service.ts` dan `vehicle.service.ts`
 2. Audit aksesibilitas keyboard pada drawer sidebar
 3. Siapkan screenshot/dokumentasi UI untuk `docs/07-ui-specification.md`
+
+## 2026-12-17 — Dokumentasi Kontrak Penerima Data Chiflow
+
+### Ringkasan
+Menambahkan dokumentasi spesifikasi endpoint penerima data di sisi Chiflow (proyek sendiri) agar VeloPulse dapat mengirim transaksi BBM & servis ke Chiflow.
+
+### Dokumen Baru
+| File | Deskripsi | Status |
+|------|-----------|--------|
+| `docs/11-chiflow-receiver-spec.md` | Kontrak API penerima data Chiflow: `POST /api/v1/bot/ingest`, `GET /api/v1/wallet/summary`, format payload, idempotency key, respons, autentikasi | Selesai |
+
+### Detail Spesifikasi
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Endpoint terima transaksi | `POST /api/v1/bot/ingest` dengan payload JSON, field `idempotency_key`, `transaction_type`, `vehicle_id`, `amount_idr`, `occurred_at`, `odometer_km`, `source`, `metadata` | Selesai |
+| Format idempotency key | `velopulse:fuel:<id>` untuk fuel log, `velopulse:maintenance:<id>` untuk maintenance log | Selesai |
+| Format respons | `synced`, `already_synced`, error 400/500 dengan struktur JSON standar | Selesai |
+| Autentikasi | API Key via `Authorization: Bearer` atau `X-API-Key`, disimpan di `.env` (gitignored) | Selesai |
+| Alur sinkronisasi VeloPulse | Simpan dengan status `pending` → kirim ke Chiflow → update `synced`/`failed` → retry jika gagal | Selesai |

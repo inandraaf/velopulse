@@ -177,24 +177,31 @@ a {
   flex-shrink: 0;
 }
 
-.sidebar-brand-link {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border-radius: var(--vp-radius-sm);
+.sidebar-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--vp-accent-soft);
+  color: var(--vp-accent);
+  font-size: 1rem;
+  flex-shrink: 0;
 }
 
-/* The source PNG is a 2688x1512 canvas but the lockup only occupies the
-   y=488..1060 band (2616x572, ~4.57:1). object-fit: cover scales to the box
-   width and object-position slides that band into view, so the empty padding
-   above and below is cropped instead of shrinking the logo. The box is sized
-   to that band's aspect ratio so nothing gets clipped. */
-.sidebar-brand-logo {
-  display: block;
-  width: 172px;
-  height: 38px;
-  object-fit: cover;
-  object-position: center 51.2%;
+.sidebar-brand-name {
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.sidebar-brand-sub {
+  font-size: 0.6875rem;
+  color: var(--vp-text-dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .sidebar-nav {
@@ -900,15 +907,9 @@ a {
 
 .signin-brand {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
   margin-bottom: 1.5rem;
-}
-
-.signin-brand-logo {
-  display: block;
-  width: 104px;
-  height: 104px;
-  object-fit: contain;
 }
 
 .signin-title {
