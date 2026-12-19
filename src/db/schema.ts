@@ -1,10 +1,12 @@
 import { pgTable, uuid, text, numeric, integer, timestamp, boolean, pgEnum, jsonb } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // Enums
 export const tripCycleStatusEnum = pgEnum("trip_cycle_status", ["active", "reset"]);
 export const componentInstallationStatusEnum = pgEnum("component_installation_status", ["active", "replaced"]);
 export const chiflowSyncStatusEnum = pgEnum("chiflow_sync_status", ["pending", "synced", "failed"]);
+export const pendingIngestStatusEnum = pgEnum("pending_ingest_status", ["pending", "confirmed", "cancelled", "expired"]);
+export const pendingIngestTargetEnum = pgEnum("pending_ingest_target", ["velopulse_fuel_log", "velopulse_service_log", "velopulse_telemetry"]);
 
 // 1. vehicles
 export const vehicles = pgTable("vehicles", {
@@ -105,6 +107,22 @@ export const maintenanceLogs = pgTable("maintenance_logs", {
   idempotency_key: text("idempotency_key").notNull().unique(),
 });
 
+// 8. pending_ingests (Human-in-the-Loop drafts for Discord bot)
+export const pendingIngests = pgTable("pending_ingests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  idempotency_key: text("idempotency_key").notNull().unique(),
+  source: text("source").notNull().default("discord"),
+  target: pendingIngestTargetEnum("target").notNull(),
+  status: pendingIngestStatusEnum("status").notNull().default("pending"),
+  raw_input: text("raw_input"),
+  discord_channel_id: text("discord_channel_id"),
+  discord_message_id: text("discord_message_id"),
+  parsed_payload: jsonb("parsed_payload").notNull(),
+  expires_at: timestamp("expires_at", { withTimezone: true }).notNull().default(sql`now() + interval '24 hours'`),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // NextAuth tables
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -188,6 +206,10 @@ export const componentInstallationsRelations = relations(componentInstallations,
 
 export const maintenanceLogsRelations = relations(maintenanceLogs, ({ one }) => ({
   vehicle: one(vehicles, { fields: [maintenanceLogs.vehicle_id], references: [vehicles.id] }),
+}));
+
+export const pendingIngestsRelations = relations(pendingIngests, ({ one }) => ({
+  // No direct foreign key relations, but could add vehicle relation if needed
 }));
 
 // NextAuth relations
