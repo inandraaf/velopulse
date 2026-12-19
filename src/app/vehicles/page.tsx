@@ -5,6 +5,20 @@ import Link from "next/link";
 
 const DEMO_VEHICLE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
 
+async function getFirstVehicleId(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/vehicles/first", {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.id;
+  } catch {
+    return null;
+  }
+}
+
 interface Vehicle {
   id: string;
   name: string;
@@ -39,10 +53,26 @@ export default function VehiclesPage() {
 
   const loadVehicle = async () => {
     try {
-      const res = await fetch(`/api/vehicles/${DEMO_VEHICLE_ID}`, {
+      let res = await fetch(`/api/vehicles/${DEMO_VEHICLE_ID}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
       });
+      
+      // If demo vehicle not found, try to get the first vehicle
+      if (!res.ok) {
+        const firstRes = await fetch("/api/vehicles/first", {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+        });
+        if (firstRes.ok) {
+          const firstData = await firstRes.json();
+          res = await fetch(`/api/vehicles/${firstData.id}`, {
+            method: "GET",
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+      }
+      
       if (!res.ok) throw new Error("Gagal memuat data kendaraan");
       const data = await res.json();
       setVehicle(data);
