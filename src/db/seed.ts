@@ -1,10 +1,32 @@
 import "dotenv/config";
 import { db } from "./index";
-import { vehicles, componentTemplates } from "./schema";
+import { vehicles, componentTemplates, users } from "./schema";
 import { eq } from "drizzle-orm";
+import bcrypt from "bcryptjs";
 
 export async function seed() {
   try {
+    // Seed admin user (idempotent by email)
+    const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@velopulse.local";
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "velopulse123";
+    const existingUser = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, adminEmail))
+      .limit(1);
+
+    if (existingUser.length === 0) {
+      await db.insert(users).values({
+        name: "Admin VeloPulse",
+        email: adminEmail,
+        password: await bcrypt.hash(adminPassword, 10),
+        role: "admin",
+      });
+      console.log(`✓ Admin user seeded: ${adminEmail}`);
+    } else {
+      console.log("✓ Admin user already exists, skipping");
+    }
+
     // Seed vehicle (idempotent: reuse existing vehicle if present)
     const existing = await db.select().from(vehicles).limit(1);
     const vehicle =
