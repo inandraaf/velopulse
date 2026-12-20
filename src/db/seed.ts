@@ -1,23 +1,29 @@
+import "dotenv/config";
 import { db } from "./index";
 import { vehicles, componentTemplates } from "./schema";
+import { eq } from "drizzle-orm";
 
 export async function seed() {
   try {
-    // Seed vehicle
-    const [vehicle] = await db
-      .insert(vehicles)
-      .values({
-        name: "Motor Komuter",
-        plate_number: "B 1234 XYZ",
-        tank_capacity_liters: "5.0",
-        fuel_bars_max: 10,
-        current_odometer_km: "0",
-        last_known_fuel_price_idr: "15000",
-        chiflow_account_id: null,
-      })
-      .returning();
+    // Seed vehicle (idempotent: reuse existing vehicle if present)
+    const existing = await db.select().from(vehicles).limit(1);
+    const vehicle =
+      existing[0] ??
+      (
+        await db
+          .insert(vehicles)
+          .values({
+            name: "Motor Komuter",
+            plate_number: "B 1234 XYZ",
+            tank_capacity_liters: "5.0",
+            fuel_bars_max: 10,
+            current_odometer_km: "0",
+            last_known_fuel_price_idr: "15000",
+          })
+          .returning()
+      )[0];
 
-    console.log("✓ Vehicle seeded:", vehicle.name);
+    console.log("✓ Vehicle ready:", vehicle.name);
 
     // Seed component templates
     const templates = [
@@ -85,6 +91,18 @@ export async function seed() {
         is_active: true,
       },
     ];
+
+    const existingTemplates = await db
+      .select({ id: componentTemplates.id })
+      .from(componentTemplates)
+      .where(eq(componentTemplates.vehicle_id, vehicle.id))
+      .limit(1);
+
+    if (existingTemplates.length > 0) {
+      console.log("✓ Component templates already exist, skipping");
+      console.log("✓ Seed completed successfully");
+      return;
+    }
 
     for (const template of templates) {
       await db.insert(componentTemplates).values(template);

@@ -18,14 +18,11 @@ declare module "next-auth" {
 }
 
 const primaryNav = [
-  { href: "/", label: "Dashboard", icon: "bi-speedometer2" },
-  { href: "/maintenance", label: "Maintenance", icon: "bi-tools" },
-  { href: "/logs", label: "Logs", icon: "bi-journal-text" },
-  { href: "/vehicles", label: "Vehicles", icon: "bi-truck" },
-];
-
-const secondaryNav = [
-  { href: "/api/v1/cron/check", label: "Sync Chiflow", icon: "bi-arrow-repeat" },
+  { href: "/", label: "Dasbor", icon: "bi-speedometer2" },
+  { href: "/maintenance", label: "Perawatan", icon: "bi-tools" },
+  { href: "/templates", label: "Template Komponen", icon: "bi-diagram-3" },
+  { href: "/logs", label: "Riwayat", icon: "bi-journal-text" },
+  { href: "/vehicles", label: "Kendaraan", icon: "bi-truck" },
 ];
 
 interface SidebarProps {
@@ -99,7 +96,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                 whiteSpace: "nowrap",
               }}
             >
-              Telemetry &amp; Predictive Maintenance
+              Telemetri &amp; Perawatan Prediktif
             </span>
           </span>
         </Link>
@@ -116,9 +113,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       <nav className="sidebar-nav">
         <p className="sidebar-section-label">Menu</p>
         <ul className="list-unstyled mb-3">{primaryNav.map(renderLink)}</ul>
-
-        <p className="sidebar-section-label">Integrasi</p>
-        <ul className="list-unstyled">{secondaryNav.map(renderLink)}</ul>
       </nav>
 
       <div className="sidebar-footer">

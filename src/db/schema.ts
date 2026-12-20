@@ -19,7 +19,6 @@ export const vehicles = pgTable("vehicles", {
   fuel_bars_max: integer("fuel_bars_max").notNull().default(10),
   current_odometer_km: numeric("current_odometer_km", { precision: 10, scale: 2 }).notNull().default("0"),
   last_known_fuel_price_idr: numeric("last_known_fuel_price_idr", { precision: 15, scale: 0 }).notNull().default("0"),
-  chiflow_account_id: text("chiflow_account_id"),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

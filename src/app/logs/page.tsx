@@ -1,8 +1,8 @@
+import Link from "next/link";
 import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
+import { getFirstVehicle } from "../vehicles/actions";
 
 export const dynamic = "force-dynamic";
-
-const DEMO_VEHICLE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
 
 function formatDateTime(value: string | Date | null | undefined) {
   if (!value) return "—";
@@ -13,14 +13,15 @@ function formatDateTime(value: string | Date | null | undefined) {
 }
 
 export default async function Logs() {
-  const summary = await getVehicleTelemetrySummary(DEMO_VEHICLE_ID);
+  const vehicle = await getFirstVehicle();
+  const summary = vehicle ? await getVehicleTelemetrySummary(vehicle.id) : null;
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Logs</h1>
-          <p className="page-subtitle">Riwayat telemetri, fuel log, dan maintenance log</p>
+          <h1 className="page-title">Riwayat</h1>
+          <p className="page-subtitle">Riwayat telemetri, catatan BBM, dan catatan servis</p>
         </div>
       </div>
 
@@ -32,8 +33,16 @@ export default async function Logs() {
             </span>
             <p className="empty-state-title">Belum ada data</p>
             <p className="empty-state-text">
-              Ingest telemetri dan catat maintenance log untuk melihat riwayat di sini.
+              {vehicle
+                ? "Kirim data telemetri dan catat servis untuk melihat riwayat di sini."
+                : "Tambahkan kendaraan terlebih dahulu agar riwayat bisa ditampilkan."}
             </p>
+            {!vehicle && (
+              <Link href="/vehicles?vehicle_id=new" className="btn btn-primary mt-3">
+                <i className="bi bi-plus-circle me-2" aria-hidden="true"></i>
+                Tambah kendaraan
+              </Link>
+            )}
           </div>
         </div>
       ) : (
@@ -96,12 +105,12 @@ export default async function Logs() {
             <div className="col-md-4">
               <div className="card h-100">
                 <div className="card-header">
-                  <h5>Telemetry snapshots</h5>
+                  <h5>Snapshot telemetri</h5>
                 </div>
                 <div className="card-body d-flex flex-column gap-3">
                   <button type="button" className="btn btn-outline-primary w-100">
                     <i className="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
-                    Refresh
+                    Segarkan
                   </button>
                   <div>
                     <div className="text-dim small">Terakhir diperbarui</div>
@@ -113,12 +122,12 @@ export default async function Logs() {
             <div className="col-md-4">
               <div className="card h-100">
                 <div className="card-header">
-                  <h5>Fuel logs</h5>
+                  <h5>Catatan BBM</h5>
                 </div>
                 <div className="card-body d-flex flex-column gap-3">
                   <button type="button" className="btn btn-outline-success w-100">
                     <i className="bi bi-fuel-pump me-2" aria-hidden="true"></i>
-                    Tambah fuel log
+                    Tambah catatan BBM
                   </button>
                   <p className="text-dim small mb-0">Catat pengisian bahan bakar untuk akurasi estimasi.</p>
                 </div>
@@ -127,12 +136,12 @@ export default async function Logs() {
             <div className="col-md-4">
               <div className="card h-100">
                 <div className="card-header">
-                  <h5>Maintenance logs</h5>
+                  <h5>Catatan servis</h5>
                 </div>
                 <div className="card-body d-flex flex-column gap-3">
                   <button type="button" className="btn btn-outline-warning w-100">
                     <i className="bi bi-tools me-2" aria-hidden="true"></i>
-                    Tambah maintenance log
+                    Tambah catatan servis
                   </button>
                   <p className="text-dim small mb-0">Simpan riwayat servis dan penggantian komponen.</p>
                 </div>
@@ -142,7 +151,7 @@ export default async function Logs() {
 
           <div className="card">
             <div className="card-header">
-              <h5>Riwayat telemetry</h5>
+              <h5>Riwayat telemetri</h5>
               <span className="badge badge-soft">Snapshot terbaru</span>
             </div>
             <div className="card-body p-0">
@@ -153,8 +162,8 @@ export default async function Logs() {
                       <th>Waktu</th>
                       <th className="text-end">Odometer (km)</th>
                       <th className="text-end">Trip (km)</th>
-                      <th className="text-end">Avg (km/L)</th>
-                      <th className="text-center">Fuel bars</th>
+                      <th className="text-end">Rata-rata (km/L)</th>
+                      <th className="text-center">Bar BBM</th>
                       <th className="text-end">Sisa (L)</th>
                       <th className="text-end">Sisa jarak (km)</th>
                     </tr>
@@ -177,7 +186,7 @@ export default async function Logs() {
             </div>
             <div className="card-footer">
               <i className="bi bi-info-circle me-1" aria-hidden="true"></i>
-              Data ditampilkan dari snapshot telemetri terbaru. Gunakan API ingest untuk menambahkan data baru.
+              Data ditampilkan dari snapshot telemetri terbaru. Gunakan endpoint ingest untuk menambahkan data baru.
             </div>
           </div>
         </>

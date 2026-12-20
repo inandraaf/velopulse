@@ -12,7 +12,6 @@ export interface Vehicle {
   fuelBarsMax: number;
   currentOdometerKm: number;
   lastKnownFuelPriceIdr: number;
-  chiflowAccountId: string | null;
   createdAt: Date;
 }
 
@@ -36,7 +35,6 @@ export async function getVehicle(id: string): Promise<Vehicle | null> {
     fuelBarsMax: v.fuel_bars_max,
     currentOdometerKm: Number(v.current_odometer_km),
     lastKnownFuelPriceIdr: Number(v.last_known_fuel_price_idr),
-    chiflowAccountId: v.chiflow_account_id,
     createdAt: v.created_at,
   };
 }
@@ -52,7 +50,6 @@ export async function updateVehicle(
     fuelBarsMax: number;
     currentOdometerKm: number;
     lastKnownFuelPriceIdr: number;
-    chiflowAccountId: string | null;
   }>
 ): Promise<Vehicle | null> {
   const updateData: Record<string, unknown> = {};
@@ -68,8 +65,6 @@ export async function updateVehicle(
     updateData.current_odometer_km = data.currentOdometerKm.toString();
   if (data.lastKnownFuelPriceIdr !== undefined)
     updateData.last_known_fuel_price_idr = data.lastKnownFuelPriceIdr.toString();
-  if (data.chiflowAccountId !== undefined)
-    updateData.chiflow_account_id = data.chiflowAccountId;
 
   const [updated] = await db
     .update(vehicles)
@@ -89,7 +84,6 @@ export async function updateVehicle(
     fuelBarsMax: updated.fuel_bars_max,
     currentOdometerKm: Number(updated.current_odometer_km),
     lastKnownFuelPriceIdr: Number(updated.last_known_fuel_price_idr),
-    chiflowAccountId: updated.chiflow_account_id,
     createdAt: updated.created_at,
   };
 }

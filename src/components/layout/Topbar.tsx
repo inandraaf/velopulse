@@ -1,22 +1,40 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, useTransition } from "react";
+import { syncChiflow } from "@/app/sync-actions";
 
 const titles: Record<string, string> = {
-  "/": "Dashboard",
-  "/maintenance": "Maintenance",
-  "/logs": "Logs",
-  "/vehicles": "Vehicles",
+  "/": "Dasbor",
+  "/maintenance": "Perawatan",
+  "/templates": "Template Komponen",
+  "/logs": "Riwayat",
+  "/vehicles": "Kendaraan",
 };
 
 export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const pathname = usePathname();
   const title = titles[pathname] ?? "VeloPulse";
+  const [isSyncing, startSync] = useTransition();
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   if (pathname === "/signin") {
     return null;
   }
+
+  const handleSync = () => {
+    setSyncMessage(null);
+    startSync(async () => {
+      const result = await syncChiflow();
+      if (!result.success) {
+        setSyncMessage(result.error ?? "Gagal sinkronisasi");
+        return;
+      }
+      setSyncMessage(
+        `Sinkron selesai: ${result.succeeded ?? 0} sukses, ${result.failed ?? 0} gagal`
+      );
+    });
+  };
 
   return (
     <header className="topbar">
@@ -32,24 +50,30 @@ export default function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
       <span className="topbar-title">{title}</span>
 
       <div className="topbar-actions">
-        <Link
-          href="/api/v1/cron/check"
+        {syncMessage && (
+          <span className="text-muted small d-none d-md-inline me-2">{syncMessage}</span>
+        )}
+        <button
+          type="button"
+          onClick={handleSync}
+          disabled={isSyncing}
           className="btn btn-outline-secondary btn-sm d-none d-sm-inline-flex align-items-center"
-          target="_blank"
-          rel="noopener noreferrer"
         >
-          <i className="bi bi-arrow-repeat me-2" aria-hidden="true"></i>
-          Sync Chiflow
-        </Link>
-        <Link
-          href="/api/v1/cron/check"
+          <i
+            className={`bi bi-arrow-repeat me-2 ${isSyncing ? "spin" : ""}`}
+            aria-hidden="true"
+          ></i>
+          {isSyncing ? "Menyinkronkan..." : "Sinkron Chiflow"}
+        </button>
+        <button
+          type="button"
+          onClick={handleSync}
+          disabled={isSyncing}
           className="icon-btn d-sm-none"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Sync Chiflow"
+          aria-label="Sinkron Chiflow"
         >
           <i className="bi bi-arrow-repeat" aria-hidden="true"></i>
-        </Link>
+        </button>
       </div>
     </header>
   );

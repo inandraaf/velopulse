@@ -261,6 +261,19 @@ a {
   color: var(--vp-text-muted);
 }
 
+.spin {
+  animation: vp-spin 1s linear infinite;
+}
+
+@keyframes vp-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .sidebar-footer {
   flex-shrink: 0;
   padding: 0.85rem;
@@ -454,6 +467,21 @@ a {
   font-size: 0.75rem;
 }
 
+/* Vehicle picker card */
+.vehicle-card {
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.vehicle-card:hover {
+  border-color: var(--vp-accent);
+  transform: translateY(-1px);
+}
+
+.vehicle-card-active {
+  border-color: var(--vp-accent);
+  box-shadow: 0 0 0 1px var(--vp-accent) inset;
+}
+
 /* Stat card */
 .stat-card .card-body {
   display: flex;
@@ -528,6 +556,25 @@ a {
 .tone-info {
   background: var(--vp-info-soft);
   color: var(--vp-info);
+}
+
+.tone-muted {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--vp-text-dim);
+}
+
+/* Wear guide card */
+.wear-guide-card {
+  padding: 0.85rem;
+  border: 1px solid var(--vp-border);
+  border-radius: var(--vp-radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wear-guide-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 0.95rem;
 }
 
 /* ============================================================

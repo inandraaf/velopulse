@@ -3,7 +3,6 @@ import {
   telemetrySnapshots,
   fuelLogs,
   maintenanceLogs,
-  vehicles,
 } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 
@@ -333,23 +332,4 @@ export async function processPendingSync(): Promise<{
     failed,
     errors,
   };
-}
-
-/**
- * Ambil vehicle dengan chiflow_account_id untuk mapping.
- */
-export async function getVehicleChiflowMapping(
-  vehicleId: string
-): Promise<{ chiflowAccountId: string | null } | null> {
-  const vehicle = await db
-    .select({ chiflowAccountId: vehicles.chiflow_account_id })
-    .from(vehicles)
-    .where(eq(vehicles.id, vehicleId))
-    .limit(1);
-
-  if (vehicle.length === 0) {
-    return null;
-  }
-
-  return { chiflowAccountId: vehicle[0].chiflowAccountId };
 }

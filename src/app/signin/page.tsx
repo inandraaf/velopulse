@@ -53,7 +53,7 @@ export default function SignInPage() {
             Velo<span style={{ color: "#00d9f5" }}>Pulse</span>
           </span>
           <span style={{ fontSize: 12, color: "#a8a29e", marginTop: 4 }}>
-            Telemetry &amp; Predictive Maintenance
+            Telemetri &amp; Perawatan Prediktif
           </span>
         </div>
 

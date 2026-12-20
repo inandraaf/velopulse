@@ -1,8 +1,8 @@
+import Link from "next/link";
 import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
+import { getFirstVehicle } from "./vehicles/actions";
 
 export const dynamic = "force-dynamic";
-
-const DEMO_VEHICLE_ID = "cb0c73eb-488f-4b43-8f01-9203fedd8e7e";
 
 type Tone = "accent" | "success" | "warning" | "info" | "danger";
 
@@ -46,25 +46,60 @@ function formatDateTime(value: string | Date | null | undefined) {
 }
 
 export default async function Home() {
-  const summary = await getVehicleTelemetrySummary(DEMO_VEHICLE_ID);
+  const vehicle = await getFirstVehicle();
 
-  if (!summary) {
+  if (!vehicle) {
     return (
       <>
         <div className="page-header">
           <div>
-            <h1 className="page-title">Dashboard</h1>
+            <h1 className="page-title">Dasbor</h1>
             <p className="page-subtitle">Ringkasan telemetri dan estimasi sisa bahan bakar</p>
           </div>
         </div>
         <div className="card">
           <div className="empty-state">
             <span className="empty-state-icon">
-              <i className="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <i className="bi bi-truck" aria-hidden="true"></i>
             </span>
-            <p className="empty-state-title">Belum ada data kendaraan</p>
+            <p className="empty-state-title">Belum ada kendaraan</p>
             <p className="empty-state-text">
-              Tambahkan data kendaraan lalu ingest telemetri untuk melihat ringkasan di sini.
+              Tambahkan kendaraan terlebih dahulu agar dashboard bisa menampilkan data.
+            </p>
+            <Link href="/vehicles?vehicle_id=new" className="btn btn-primary mt-3">
+              <i className="bi bi-plus-circle me-2" aria-hidden="true"></i>
+              Tambah kendaraan
+            </Link>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const summary = await getVehicleTelemetrySummary(vehicle.id);
+
+  if (!summary) {
+    return (
+      <>
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Dasbor</h1>
+            <p className="page-subtitle">Ringkasan telemetri dan estimasi sisa bahan bakar</p>
+            <div className="page-meta">
+              <span className="badge badge-soft-accent">{vehicle.name}</span>
+              <span className="badge badge-soft">{vehicle.plate_number}</span>
+            </div>
+          </div>
+        </div>
+        <div className="card">
+          <div className="empty-state">
+            <span className="empty-state-icon">
+              <i className="bi bi-broadcast" aria-hidden="true"></i>
+            </span>
+            <p className="empty-state-title">Belum ada data telemetri</p>
+            <p className="empty-state-text">
+              Kendaraan sudah terdaftar. Kirim data telemetri lewat endpoint ingest untuk melihat
+              ringkasan di sini.
             </p>
           </div>
         </div>
@@ -79,12 +114,10 @@ export default async function Home() {
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Dashboard</h1>
+          <h1 className="page-title">Dasbor</h1>
           <p className="page-subtitle">Ringkasan telemetri dan estimasi sisa bahan bakar</p>
           <div className="page-meta">
-            <span className="badge badge-soft-accent">
-              {summary.merk} {summary.tipe}
-            </span>
+            <span className="badge badge-soft-accent">{summary.name}</span>
             <span className="badge badge-soft">{summary.plateNumber}</span>
             <span className="text-dim small">
               <i className="bi bi-clock me-1" aria-hidden="true"></i>
@@ -181,7 +214,7 @@ export default async function Home() {
             </div>
             <div className="card-body">
               <div className="metric-row">
-                <span className="metric-row-label">Vehicle ID</span>
+                <span className="metric-row-label">ID kendaraan</span>
                 <span className="metric-row-value text-break">{summary.vehicleId}</span>
               </div>
               <div className="metric-row">
@@ -222,7 +255,7 @@ export default async function Home() {
                 </span>
                 <div>
                   <div className="fw-semibold">
-                    {summary.merk} {summary.tipe}
+                    {[summary.merk, summary.tipe].filter(Boolean).join(" ") || summary.name}
                   </div>
                   <div className="text-dim small">{summary.plateNumber}</div>
                 </div>
