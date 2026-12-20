@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { createTemplate, updateTemplate, deleteTemplate, getTemplates } from "./actions";
-import { vehicleLabel } from "@/lib/vehicle-label";
+import VehicleSwitcher from "@/components/vehicle-switcher";
 import { COMPONENT_CATEGORIES, categoryLabel } from "@/lib/category-label";
 
 interface Vehicle {
@@ -44,7 +44,7 @@ export default function TemplatesClient({
 }) {
   const [vehicles] = useState<Vehicle[]>(initialVehicles);
   const [templates, setTemplates] = useState<Template[]>(initialTemplates);
-  const [selectedVehicleId, setSelectedVehicleId] = useState(initialSelectedVehicleId);
+  const selectedVehicleId = initialSelectedVehicleId;
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -73,13 +73,6 @@ export default function TemplatesClient({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleVehicleChange = async (vehicleId: string) => {
-    setSelectedVehicleId(vehicleId);
-    setEditingId(null);
-    setForm({ name: "", category: "engine", interval_km: "", interval_months: "", load_multiplier: "1.0" });
-    await refreshTemplates(vehicleId);
   };
 
   const handleEdit = (template: Template) => {
@@ -184,32 +177,18 @@ export default function TemplatesClient({
         </div>
       )}
 
-      <div className="row g-3 mb-3">
-        <div className="col-12 col-md-6">
-          <label className="form-label">Pilih Kendaraan</label>
-          <select
-            className="form-select"
-            value={selectedVehicleId}
-            onChange={(e) => handleVehicleChange(e.target.value)}
-            disabled={vehicles.length === 0}
-          >
-            {vehicles.length === 0 ? (
-              <option value="">Belum ada kendaraan</option>
-            ) : (
-              vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {vehicleLabel(v)}
-                </option>
-              ))
-            )}
-          </select>
-          {vehicles.length === 0 && (
-            <div className="form-text text-danger">
-              Belum ada kendaraan. <Link href="/vehicles">Buat kendaraan dulu</Link>.
-            </div>
-          )}
+      <VehicleSwitcher
+        vehicles={vehicles}
+        selectedId={selectedVehicleId}
+        basePath="/templates"
+        label="Kendaraan untuk template"
+      />
+
+      {vehicles.length === 0 && (
+        <div className="alert alert-warning mb-3" role="alert">
+          Belum ada kendaraan. <Link href="/vehicles">Buat kendaraan dulu</Link>.
         </div>
-      </div>
+      )}
 
       {selectedVehicle && (
         <div className="row g-3">

@@ -35,6 +35,7 @@ export default async function TemplatesPage({
 
   return (
     <TemplatesClient
+      key={selectedVehicle?.id ?? "none"}
       initialVehicles={allVehicles}
       initialTemplates={templates}
       initialSelectedVehicleId={selectedVehicle?.id || ""}
