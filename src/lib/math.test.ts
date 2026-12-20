@@ -32,8 +32,12 @@ describe("calculateDeltaTrip", () => {
     expect(calculateDeltaTrip(100, 50)).toBe(50);
   });
 
-  it("should return 0 when curr < prev (TRIP reset)", () => {
-    expect(calculateDeltaTrip(10, 100)).toBe(0);
+  it("should return curr when curr < prev (TRIP reset)", () => {
+    expect(calculateDeltaTrip(10, 100)).toBe(10);
+  });
+
+  it("should return 0 when curr < prev and curr is 0", () => {
+    expect(calculateDeltaTrip(0, 100)).toBe(0);
   });
 
   it("should return 0 when curr === prev", () => {

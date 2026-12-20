@@ -17,9 +17,13 @@ export function safeDivide(numerator: number, denominator: number, epsilon = 0.0
 
 /**
  * Hitung ΔTRIP (jarak sesi) dengan guard terhadap reset TRIP.
- * Jika curr < prev, berarti terjadi reset manual/otomatis.
+ * Jika curr < prev, berarti TRIP sudah di-reset ke 0, sehingga jarak
+ * sesi yang sebenarnya adalah nilai TRIP saat ini (bukan 0).
  */
 export function calculateDeltaTrip(curr: number, prev: number): number {
+  if (curr < prev) {
+    return Math.max(0, curr);
+  }
   return Math.max(0, curr - prev);
 }
 

@@ -10,6 +10,8 @@ import {
 } from "@/db/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { requireBotAuth } from "@/lib/bot-auth";
+import { resolveOdometer } from "@/lib/odometer";
+import { computeTelemetryFields } from "@/services/telemetry.service";
 
 /**
  * POST /api/v1/bot/draft/[id]/confirm
@@ -122,6 +124,44 @@ export async function POST(
         throw new Error("No vehicle found. Please create a vehicle first.");
       }
 
+      // Konfigurasi kendaraan + anchor odometer untuk resolusi deterministik
+      const vehicleRow = await tx
+        .select({
+          currentOdometerKm: vehicles.current_odometer_km,
+          tankCapacityLiters: vehicles.tank_capacity_liters,
+          fuelBarsMax: vehicles.fuel_bars_max,
+        })
+        .from(vehicles)
+        .where(eq(vehicles.id, vehicleId))
+        .limit(1);
+
+      const lastAnchorOdometerKm = Number(vehicleRow[0]?.currentOdometerKm ?? 0);
+      const tankCapacityLiters = Number(vehicleRow[0]?.tankCapacityLiters ?? 0);
+      const fuelBarsMax = Number(vehicleRow[0]?.fuelBarsMax ?? 10) || 10;
+
+      // Snapshot terakhir kendaraan (untuk previousTripKm)
+      const prevSnapshot = await tx
+        .select({
+          tripKm: telemetrySnapshots.trip_km,
+          fuelBars: telemetrySnapshots.fuel_bars,
+        })
+        .from(telemetrySnapshots)
+        .where(eq(telemetrySnapshots.vehicle_id, vehicleId))
+        .orderBy(desc(telemetrySnapshots.recorded_at))
+        .limit(1);
+
+      const previousTripKm =
+        prevSnapshot.length > 0 ? Number(prevSnapshot[0].tripKm) : null;
+
+      // Resolusi odometer TOTAL: exact dari payload, atau estimasi dari TRIP + anchor
+      const odometer = resolveOdometer({
+        odometerKm: payload.odometer_km as number | undefined,
+        tripKm: payload.trip_km as number | undefined,
+        previousTripKm,
+        lastAnchorOdometerKm,
+        isTripReset: payload.is_trip_reset === true,
+      });
+
       const occurredAt = payload.occurred_at ? new Date(payload.occurred_at as string) : new Date();
       const idempotencyKey = `velopulse:${draft.target}:${draft.id}`;
 
@@ -131,29 +171,30 @@ export async function POST(
           const amountIdr = Number(payload.amount_idr ?? 0);
           const liters = Number(payload.liters ?? 0);
           const pricePerLiter = liters > 0 ? Math.round(amountIdr / liters) : 0;
-          const odometerKm = Number(payload.odometer_km ?? 0);
+          const fuelType = (payload.fuel_type as string | undefined) ?? null;
 
           const [inserted] = await tx
             .insert(fuelLogs)
             .values({
               vehicle_id: vehicleId,
               filled_at: occurredAt,
-              odometer_km: odometerKm.toString(),
+              odometer_km: odometer.estimatedOdometerKm.toString(),
               liters: liters.toString(),
               price_per_liter_idr: pricePerLiter.toString(),
               total_cost_idr: amountIdr.toString(),
               is_full_tank: Boolean(payload.is_full_tank ?? false),
+              fuel_type: fuelType,
               idempotency_key: idempotencyKey,
             })
             .returning({ id: fuelLogs.id });
 
           resultId = inserted.id;
 
-          // Update vehicle odometer if provided
-          if (odometerKm > 0) {
+          // Update anchor odometer kendaraan
+          if (odometer.newAnchorOdometerKm > 0) {
             await tx
               .update(vehicles)
-              .set({ current_odometer_km: odometerKm.toString() })
+              .set({ current_odometer_km: odometer.newAnchorOdometerKm.toString() })
               .where(eq(vehicles.id, vehicleId));
           }
           break;
@@ -162,7 +203,6 @@ export async function POST(
         case "velopulse_service_log": {
           // Insert maintenance log
           const amountIdr = Number(payload.amount_idr ?? 0);
-          const odometerKm = Number(payload.odometer_km ?? 0);
           const workshopName = (payload.workshop_name as string) ?? (payload.service_type as string) ?? "Unknown Workshop";
           const notes = payload.notes as string | undefined;
 
@@ -171,7 +211,7 @@ export async function POST(
             .values({
               vehicle_id: vehicleId,
               serviced_at: occurredAt,
-              odometer_km: odometerKm.toString(),
+              odometer_km: odometer.estimatedOdometerKm.toString(),
               workshop_name: workshopName,
               total_cost_idr: amountIdr.toString(),
               notes: notes ?? null,
@@ -181,11 +221,11 @@ export async function POST(
 
           resultId = inserted.id;
 
-          // Update vehicle odometer if provided
-          if (odometerKm > 0) {
+          // Update anchor odometer kendaraan
+          if (odometer.newAnchorOdometerKm > 0) {
             await tx
               .update(vehicles)
-              .set({ current_odometer_km: odometerKm.toString() })
+              .set({ current_odometer_km: odometer.newAnchorOdometerKm.toString() })
               .where(eq(vehicles.id, vehicleId));
           }
           break;
@@ -209,12 +249,11 @@ export async function POST(
             tripCycleId = activeCycle[0].id;
           } else {
             // Create new trip cycle
-            const odometerKm = Number(payload.odometer_km ?? 0);
             const [newCycle] = await tx
               .insert(tripCycles)
               .values({
                 vehicle_id: vehicleId,
-                start_odometer_km: odometerKm.toString(),
+                start_odometer_km: odometer.estimatedOdometerKm.toString(),
                 status: "active",
               })
               .returning({ id: tripCycles.id });
@@ -225,11 +264,34 @@ export async function POST(
             throw new Error("Failed to create or find trip cycle");
           }
 
-          // Insert telemetry snapshot
-          const odometerKm = Number(payload.odometer_km ?? 0);
+          // Snapshot terakhir pada trip cycle ini (untuk ΔTRIP & ΔV)
+          const prevCycleSnapshot = await tx
+            .select({
+              tripKm: telemetrySnapshots.trip_km,
+              fuelBars: telemetrySnapshots.fuel_bars,
+            })
+            .from(telemetrySnapshots)
+            .where(eq(telemetrySnapshots.trip_cycle_id, tripCycleId))
+            .orderBy(desc(telemetrySnapshots.recorded_at))
+            .limit(1);
+
           const tripKm = Number(payload.trip_km ?? 0);
           const avgKmPerL = Number(payload.avg_km_per_l ?? 0);
           const fuelBars = Number(payload.fuel_bars ?? 0);
+
+          // Perhitungan deterministik yang sama dengan ingestTelemetry()
+          const calculation = computeTelemetryFields({
+            tripKm,
+            avgKmPerL,
+            fuelBars,
+            prevTripKm:
+              prevCycleSnapshot.length > 0 ? Number(prevCycleSnapshot[0].tripKm) : 0,
+            prevFuelBars:
+              prevCycleSnapshot.length > 0 ? prevCycleSnapshot[0].fuelBars : 0,
+            tankCapacityLiters,
+            fuelBarsMax,
+            hasPrevSnapshot: prevCycleSnapshot.length > 0,
+          });
 
           const [inserted] = await tx
             .insert(telemetrySnapshots)
@@ -237,10 +299,18 @@ export async function POST(
               vehicle_id: vehicleId,
               trip_cycle_id: tripCycleId,
               recorded_at: occurredAt,
-              odometer_km: odometerKm.toString(),
+              odometer_km: odometer.estimatedOdometerKm.toString(),
               trip_km: tripKm.toString(),
               avg_km_per_l: avgKmPerL.toString(),
               fuel_bars: fuelBars,
+              session_distance_km: calculation.deltaTripKm.toString(),
+              session_fuel_liters: calculation.fuelUsedLiters.toString(),
+              session_avg_km_per_l:
+                calculation.sessionAvgKmPerL !== null
+                  ? calculation.sessionAvgKmPerL.toString()
+                  : null,
+              estimated_remaining_liters: calculation.estimatedRemainingLiters.toString(),
+              estimated_remaining_km: calculation.estimatedRemainingKm.toString(),
               source: "discord",
               raw_input: payload,
               idempotency_key: idempotencyKey,
@@ -259,11 +329,11 @@ export async function POST(
             })
             .where(eq(tripCycles.id, tripCycleId));
 
-          // Update vehicle odometer
-          if (odometerKm > 0) {
+          // Update anchor odometer kendaraan
+          if (odometer.newAnchorOdometerKm > 0) {
             await tx
               .update(vehicles)
-              .set({ current_odometer_km: odometerKm.toString() })
+              .set({ current_odometer_km: odometer.newAnchorOdometerKm.toString() })
               .where(eq(vehicles.id, vehicleId));
           }
           break;
@@ -331,6 +401,22 @@ export async function POST(
         }
       } else {
         chiflowSync = { status: "skipped", error: "Amount is 0 or not provided" };
+      }
+
+      // Catat hasil bridge ke kolom status sync agar cron tidak mengirim ulang
+      if (chiflowSync.status === "synced" || chiflowSync.status === "failed") {
+        const syncStatus = chiflowSync.status === "synced" ? "synced" : "failed";
+        if (draft.target === "velopulse_fuel_log") {
+          await db
+            .update(fuelLogs)
+            .set({ chiflow_sync_status: syncStatus })
+            .where(eq(fuelLogs.id, resultId));
+        } else {
+          await db
+            .update(maintenanceLogs)
+            .set({ chiflow_sync_status: syncStatus })
+            .where(eq(maintenanceLogs.id, resultId));
+        }
       }
     }
 

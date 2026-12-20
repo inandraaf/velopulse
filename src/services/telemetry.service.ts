@@ -3,7 +3,6 @@ import {
   telemetrySnapshots,
   tripCycles,
   vehicles,
-  fuelLogs,
 } from "@/db/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 import {
@@ -42,6 +41,56 @@ export interface IngestTelemetryInput {
 }
 
 /**
+ * Input untuk perhitungan deterministik satu snapshot telemetri.
+ */
+export interface TelemetryFieldsInput {
+  tripKm: number;
+  avgKmPerL: number;
+  fuelBars: number;
+  prevTripKm: number;
+  prevFuelBars: number;
+  tankCapacityLiters: number;
+  fuelBarsMax: number;
+  hasPrevSnapshot: boolean;
+}
+
+/**
+ * Hitung seluruh field deterministik snapshot telemetri tanpa menyentuh DB.
+ * Dipakai oleh ingestTelemetry() dan endpoint bot confirm agar konsisten.
+ */
+export function computeTelemetryFields(
+  input: TelemetryFieldsInput
+): TelemetryCalculation {
+  const deltaTripKm = calculateDeltaTrip(input.tripKm, input.prevTripKm);
+  const fuelUsedLiters = calculateFuelUsed(deltaTripKm, input.avgKmPerL);
+
+  let deltaV = 0;
+  if (input.hasPrevSnapshot) {
+    const barsMax = input.fuelBarsMax > 0 ? input.fuelBarsMax : 10;
+    const litersPerBar = input.tankCapacityLiters / barsMax;
+    deltaV = (input.prevFuelBars - input.fuelBars) * litersPerBar;
+  }
+
+  const sessionAvgKmPerL = calculateSessionAvg(deltaTripKm, deltaV);
+  const estimatedRemainingLiters = calculateRemainingLiters(
+    input.tankCapacityLiters,
+    fuelUsedLiters
+  );
+  const estimatedRemainingKm = calculateRemainingKm(
+    estimatedRemainingLiters,
+    input.avgKmPerL
+  );
+
+  return {
+    deltaTripKm: roundPrecision(deltaTripKm),
+    fuelUsedLiters: roundPrecision(fuelUsedLiters),
+    sessionAvgKmPerL: sessionAvgKmPerL ? roundPrecision(sessionAvgKmPerL) : null,
+    estimatedRemainingLiters: roundPrecision(estimatedRemainingLiters),
+    estimatedRemainingKm: roundPrecision(estimatedRemainingKm),
+  };
+}
+
+/**
  * Ingest satu snapshot telemetri dengan perhitungan deterministik.
  * - ΔTRIP = curr_trip - prev_trip (guard terhadap reset TRIP)
  * - V_used = ΔTRIP / AVG
@@ -70,7 +119,10 @@ export async function ingestTelemetry(
 
   // Ambil vehicle untuk tank capacity
   const vehicle = await db
-    .select({ tankCapacityLiters: vehicles.tank_capacity_liters })
+    .select({
+      tankCapacityLiters: vehicles.tank_capacity_liters,
+      fuelBarsMax: vehicles.fuel_bars_max,
+    })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId))
     .limit(1);
@@ -80,6 +132,7 @@ export async function ingestTelemetry(
   }
 
   const tankCapacity = Number(vehicle[0].tankCapacityLiters);
+  const fuelBarsMax = Number(vehicle[0].fuelBarsMax) || 10;
 
   // Ambil snapshot terbaru untuk trip cycle ini (untuk ΔTRIP dan ΔV)
   const prevSnapshot = await db
@@ -93,47 +146,16 @@ export async function ingestTelemetry(
     .orderBy(desc(telemetrySnapshots.recorded_at))
     .limit(1);
 
-  const prevTripKm = prevSnapshot.length > 0 ? Number(prevSnapshot[0].tripKm) : 0;
-  const prevFuelBars = prevSnapshot.length > 0 ? prevSnapshot[0].fuelBars : 0;
-
-  // Hitung ΔTRIP dengan guard terhadap reset
-  const deltaTripKm = calculateDeltaTrip(input.tripKm, prevTripKm);
-
-  // Hitung V_used = ΔTRIP / AVG
-  const fuelUsedLiters = calculateFuelUsed(deltaTripKm, input.avgKmPerL);
-
-  // Hitung ΔV dari fuel bars (asumsi 1 bar = tank_capacity / fuel_bars_max)
-  // Jika tidak ada prev snapshot, ΔV = 0
-  let deltaV = 0;
-  if (prevSnapshot.length > 0) {
-    const vehicleFull = await db
-      .select({ fuelBarsMax: vehicles.fuel_bars_max })
-      .from(vehicles)
-      .where(eq(vehicles.id, vehicleId))
-      .limit(1);
-    const barsMax = vehicleFull.length > 0 ? Number(vehicleFull[0].fuelBarsMax) : 10;
-    const litersPerBar = tankCapacity / barsMax;
-    deltaV = (prevFuelBars - input.fuelBars) * litersPerBar;
-  }
-
-  // Hitung AVG_session = ΔTRIP / ΔV
-  const sessionAvgKmPerL = calculateSessionAvg(deltaTripKm, deltaV);
-
-  // Hitung V_remaining dan D_remaining
-  const usedCumulative = fuelUsedLiters; // Dalam satu snapshot, gunakan fuel used saat ini
-  const estimatedRemainingLiters = calculateRemainingLiters(tankCapacity, usedCumulative);
-  const estimatedRemainingKm = calculateRemainingKm(
-    estimatedRemainingLiters,
-    input.avgKmPerL
-  );
-
-  const calculation: TelemetryCalculation = {
-    deltaTripKm: roundPrecision(deltaTripKm),
-    fuelUsedLiters: roundPrecision(fuelUsedLiters),
-    sessionAvgKmPerL: sessionAvgKmPerL ? roundPrecision(sessionAvgKmPerL) : null,
-    estimatedRemainingLiters: roundPrecision(estimatedRemainingLiters),
-    estimatedRemainingKm: roundPrecision(estimatedRemainingKm),
-  };
+  const calculation = computeTelemetryFields({
+    tripKm: input.tripKm,
+    avgKmPerL: input.avgKmPerL,
+    fuelBars: input.fuelBars,
+    prevTripKm: prevSnapshot.length > 0 ? Number(prevSnapshot[0].tripKm) : 0,
+    prevFuelBars: prevSnapshot.length > 0 ? prevSnapshot[0].fuelBars : 0,
+    tankCapacityLiters: tankCapacity,
+    fuelBarsMax,
+    hasPrevSnapshot: prevSnapshot.length > 0,
+  });
 
   // Insert snapshot ke database
   const [inserted] = await db

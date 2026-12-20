@@ -1,23 +1,19 @@
 import { db } from "@/db";
-import {
-  telemetrySnapshots,
-  fuelLogs,
-  maintenanceLogs,
-} from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
-
-const CHIFLOW_API_BASE_URL = process.env.CHIFLOW_API_BASE_URL;
-const CHIFLOW_API_KEY = process.env.CHIFLOW_API_KEY;
+import { fuelLogs, maintenanceLogs } from "@/db/schema";
+import { eq, inArray, gt, and } from "drizzle-orm";
 
 /**
- * Payload yang dikirim ke Chiflow untuk sinkronisasi data.
+ * Payload expense yang dikirim ke Chiflow (`POST /api/v1/bot/ingest`).
+ * Sama persis dengan payload di `bot/draft/[id]/confirm/route.ts`.
  */
-export interface ChiflowPayload {
-  entity_type: "telemetry" | "fuel_log" | "maintenance_log";
-  entity_id: string;
-  vehicle_id: string;
-  timestamp: string;
-  data: Record<string, unknown>;
+export interface ChiflowExpensePayload {
+  idempotency_key: string;
+  source: "velopulse";
+  type: "expense";
+  amount_idr: number;
+  category: "fuel" | "maintenance";
+  occurred_at: string;
+  notes?: string;
 }
 
 /**
@@ -27,15 +23,19 @@ export interface ChiflowSyncResult {
   success: boolean;
   statusCode?: number;
   error?: string;
+  response?: unknown;
 }
 
 /**
- * Kirim payload ke Chiflow API.
+ * Kirim payload expense ke Chiflow API.
  */
 export async function sendToChiflow(
-  payload: ChiflowPayload
+  payload: ChiflowExpensePayload
 ): Promise<ChiflowSyncResult> {
-  if (!CHIFLOW_API_BASE_URL || !CHIFLOW_API_KEY) {
+  const baseUrl = process.env.CHIFLOW_API_BASE_URL;
+  const apiKey = process.env.CHIFLOW_API_KEY;
+
+  if (!baseUrl || !apiKey) {
     return {
       success: false,
       error: "Chiflow API credentials not configured",
@@ -43,24 +43,26 @@ export async function sendToChiflow(
   }
 
   try {
-    const response = await fetch(`${CHIFLOW_API_BASE_URL}/v1/sync`, {
+    const response = await fetch(`${baseUrl}/api/v1/bot/ingest`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${CHIFLOW_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
+      const errorText = await response.text();
       return {
         success: false,
         statusCode: response.status,
-        error: `Chiflow API returned ${response.status}`,
+        error: `Chiflow API returned ${response.status}: ${errorText}`,
       };
     }
 
-    return { success: true, statusCode: response.status };
+    const responseData = await response.json().catch(() => null);
+    return { success: true, statusCode: response.status, response: responseData };
   } catch (error) {
     return {
       success: false,
@@ -70,75 +72,7 @@ export async function sendToChiflow(
 }
 
 /**
- * Sinkronkan telemetry snapshot ke Chiflow dan update status di database.
- */
-export async function syncTelemetryToChiflow(
-  snapshotId: string
-): Promise<ChiflowSyncResult> {
-  const snapshot = await db
-    .select({
-      id: telemetrySnapshots.id,
-      vehicleId: telemetrySnapshots.vehicle_id,
-      tripCycleId: telemetrySnapshots.trip_cycle_id,
-      recordedAt: telemetrySnapshots.recorded_at,
-      odometerKm: telemetrySnapshots.odometer_km,
-      tripKm: telemetrySnapshots.trip_km,
-      avgKmPerL: telemetrySnapshots.avg_km_per_l,
-      fuelBars: telemetrySnapshots.fuel_bars,
-      sessionDistanceKm: telemetrySnapshots.session_distance_km,
-      sessionFuelLiters: telemetrySnapshots.session_fuel_liters,
-      sessionAvgKmPerL: telemetrySnapshots.session_avg_km_per_l,
-      estimatedRemainingLiters: telemetrySnapshots.estimated_remaining_liters,
-      estimatedRemainingKm: telemetrySnapshots.estimated_remaining_km,
-      source: telemetrySnapshots.source,
-      rawInput: telemetrySnapshots.raw_input,
-    })
-    .from(telemetrySnapshots)
-    .where(eq(telemetrySnapshots.id, snapshotId))
-    .limit(1);
-
-  if (snapshot.length === 0) {
-    return { success: false, error: "Snapshot not found" };
-  }
-
-  const row = snapshot[0];
-  const payload: ChiflowPayload = {
-    entity_type: "telemetry",
-    entity_id: row.id,
-    vehicle_id: row.vehicleId,
-    timestamp: row.recordedAt.toISOString(),
-    data: {
-      trip_cycle_id: row.tripCycleId,
-      odometer_km: row.odometerKm,
-      trip_km: row.tripKm,
-      avg_km_per_l: row.avgKmPerL,
-      fuel_bars: row.fuelBars,
-      session_distance_km: row.sessionDistanceKm,
-      session_fuel_liters: row.sessionFuelLiters,
-      session_avg_km_per_l: row.sessionAvgKmPerL,
-      estimated_remaining_liters: row.estimatedRemainingLiters,
-      estimated_remaining_km: row.estimatedRemainingKm,
-      source: row.source,
-      raw_input: row.rawInput,
-    },
-  };
-
-  const result = await sendToChiflow(payload);
-
-  // Update sync status di database
-  await db
-    .update(telemetrySnapshots)
-    .set({
-      // Note: chiflow_sync_status not on telemetrySnapshots schema,
-      // but we track via raw_input or separate mechanism
-    })
-    .where(eq(telemetrySnapshots.id, snapshotId));
-
-  return result;
-}
-
-/**
- * Sinkronkan fuel log ke Chiflow.
+ * Sinkronkan satu fuel log ke Chiflow dan update status di database.
  */
 export async function syncFuelLogToChiflow(
   fuelLogId: string
@@ -146,15 +80,10 @@ export async function syncFuelLogToChiflow(
   const log = await db
     .select({
       id: fuelLogs.id,
-      vehicleId: fuelLogs.vehicle_id,
-      tripCycleId: fuelLogs.trip_cycle_id,
       filledAt: fuelLogs.filled_at,
-      odometerKm: fuelLogs.odometer_km,
-      liters: fuelLogs.liters,
-      pricePerLiterIdr: fuelLogs.price_per_liter_idr,
       totalCostIdr: fuelLogs.total_cost_idr,
-      isFullTank: fuelLogs.is_full_tank,
-      chiflowSyncStatus: fuelLogs.chiflow_sync_status,
+      fuelType: fuelLogs.fuel_type,
+      idempotencyKey: fuelLogs.idempotency_key,
     })
     .from(fuelLogs)
     .where(eq(fuelLogs.id, fuelLogId))
@@ -165,40 +94,32 @@ export async function syncFuelLogToChiflow(
   }
 
   const row = log[0];
-  const payload: ChiflowPayload = {
-    entity_type: "fuel_log",
-    entity_id: row.id,
-    vehicle_id: row.vehicleId,
-    timestamp: row.filledAt.toISOString(),
-    data: {
-      trip_cycle_id: row.tripCycleId,
-      odometer_km: row.odometerKm,
-      liters: row.liters,
-      price_per_liter_idr: row.pricePerLiterIdr,
-      total_cost_idr: row.totalCostIdr,
-      is_full_tank: row.isFullTank,
-    },
-  };
+  const amountIdr = Number(row.totalCostIdr);
 
-  const result = await sendToChiflow(payload);
-
-  if (result.success) {
-    await db
-      .update(fuelLogs)
-      .set({ chiflow_sync_status: "synced" })
-      .where(eq(fuelLogs.id, fuelLogId));
-  } else {
-    await db
-      .update(fuelLogs)
-      .set({ chiflow_sync_status: "failed" })
-      .where(eq(fuelLogs.id, fuelLogId));
+  if (amountIdr <= 0) {
+    return { success: false, error: "Amount is 0 or not provided" };
   }
+
+  const result = await sendToChiflow({
+    idempotency_key: row.idempotencyKey,
+    source: "velopulse",
+    type: "expense",
+    amount_idr: amountIdr,
+    category: "fuel",
+    occurred_at: row.filledAt.toISOString(),
+    notes: row.fuelType ? `BBM: ${row.fuelType}` : undefined,
+  });
+
+  await db
+    .update(fuelLogs)
+    .set({ chiflow_sync_status: result.success ? "synced" : "failed" })
+    .where(eq(fuelLogs.id, fuelLogId));
 
   return result;
 }
 
 /**
- * Sinkronkan maintenance log ke Chiflow.
+ * Sinkronkan satu maintenance log ke Chiflow dan update status di database.
  */
 export async function syncMaintenanceLogToChiflow(
   maintenanceLogId: string
@@ -206,13 +127,11 @@ export async function syncMaintenanceLogToChiflow(
   const log = await db
     .select({
       id: maintenanceLogs.id,
-      vehicleId: maintenanceLogs.vehicle_id,
       servicedAt: maintenanceLogs.serviced_at,
-      odometerKm: maintenanceLogs.odometer_km,
-      workshopName: maintenanceLogs.workshop_name,
       totalCostIdr: maintenanceLogs.total_cost_idr,
+      workshopName: maintenanceLogs.workshop_name,
       notes: maintenanceLogs.notes,
-      chiflowSyncStatus: maintenanceLogs.chiflow_sync_status,
+      idempotencyKey: maintenanceLogs.idempotency_key,
     })
     .from(maintenanceLogs)
     .where(eq(maintenanceLogs.id, maintenanceLogId))
@@ -223,42 +142,36 @@ export async function syncMaintenanceLogToChiflow(
   }
 
   const row = log[0];
-  const payload: ChiflowPayload = {
-    entity_type: "maintenance_log",
-    entity_id: row.id,
-    vehicle_id: row.vehicleId,
-    timestamp: row.servicedAt.toISOString(),
-    data: {
-      odometer_km: row.odometerKm,
-      workshop_name: row.workshopName,
-      total_cost_idr: row.totalCostIdr,
-      notes: row.notes,
-    },
-  };
+  const amountIdr = Number(row.totalCostIdr);
 
-  const result = await sendToChiflow(payload);
-
-  if (result.success) {
-    await db
-      .update(maintenanceLogs)
-      .set({ chiflow_sync_status: "synced" })
-      .where(eq(maintenanceLogs.id, maintenanceLogId));
-  } else {
-    await db
-      .update(maintenanceLogs)
-      .set({ chiflow_sync_status: "failed" })
-      .where(eq(maintenanceLogs.id, maintenanceLogId));
+  if (amountIdr <= 0) {
+    return { success: false, error: "Amount is 0 or not provided" };
   }
+
+  const result = await sendToChiflow({
+    idempotency_key: row.idempotencyKey,
+    source: "velopulse",
+    type: "expense",
+    amount_idr: amountIdr,
+    category: "maintenance",
+    occurred_at: row.servicedAt.toISOString(),
+    notes: row.notes ?? `Servis: ${row.workshopName}`,
+  });
+
+  await db
+    .update(maintenanceLogs)
+    .set({ chiflow_sync_status: result.success ? "synced" : "failed" })
+    .where(eq(maintenanceLogs.id, maintenanceLogId));
 
   return result;
 }
 
 /**
- * Ambil semua entitas yang belum sinkron (status pending) untuk diproses cron.
+ * Ambil semua entitas yang belum sinkron (pending / failed) dengan amount > 0.
  */
 export interface PendingSyncItem {
   id: string;
-  entityType: "telemetry" | "fuel_log" | "maintenance_log";
+  entityType: "fuel_log" | "maintenance_log";
   vehicleId: string;
 }
 
@@ -269,7 +182,12 @@ export async function getPendingSyncItems(): Promise<PendingSyncItem[]> {
       vehicleId: fuelLogs.vehicle_id,
     })
     .from(fuelLogs)
-    .where(eq(fuelLogs.chiflow_sync_status, "pending"));
+    .where(
+      and(
+        inArray(fuelLogs.chiflow_sync_status, ["pending", "failed"]),
+        gt(fuelLogs.total_cost_idr, "0")
+      )
+    );
 
   const pendingMaintenanceLogs = await db
     .select({
@@ -277,9 +195,14 @@ export async function getPendingSyncItems(): Promise<PendingSyncItem[]> {
       vehicleId: maintenanceLogs.vehicle_id,
     })
     .from(maintenanceLogs)
-    .where(eq(maintenanceLogs.chiflow_sync_status, "pending"));
+    .where(
+      and(
+        inArray(maintenanceLogs.chiflow_sync_status, ["pending", "failed"]),
+        gt(maintenanceLogs.total_cost_idr, "0")
+      )
+    );
 
-  const items: PendingSyncItem[] = [
+  return [
     ...pendingFuelLogs.map((item) => ({
       id: item.id,
       entityType: "fuel_log" as const,
@@ -291,12 +214,10 @@ export async function getPendingSyncItems(): Promise<PendingSyncItem[]> {
       vehicleId: item.vehicleId,
     })),
   ];
-
-  return items;
 }
 
 /**
- * Proses semua item pending sync (digunakan oleh cron job).
+ * Proses semua item pending/failed sync (digunakan oleh cron job & tombol Sync).
  */
 export async function processPendingSync(): Promise<{
   processed: number;
@@ -310,13 +231,10 @@ export async function processPendingSync(): Promise<{
   const errors: string[] = [];
 
   for (const item of pending) {
-    let result: ChiflowSyncResult;
-
-    if (item.entityType === "fuel_log") {
-      result = await syncFuelLogToChiflow(item.id);
-    } else {
-      result = await syncMaintenanceLogToChiflow(item.id);
-    }
+    const result =
+      item.entityType === "fuel_log"
+        ? await syncFuelLogToChiflow(item.id)
+        : await syncMaintenanceLogToChiflow(item.id);
 
     if (result.success) {
       succeeded++;

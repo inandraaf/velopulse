@@ -66,6 +66,7 @@ export const fuelLogs = pgTable("fuel_logs", {
   price_per_liter_idr: numeric("price_per_liter_idr", { precision: 15, scale: 0 }).notNull(),
   total_cost_idr: numeric("total_cost_idr", { precision: 15, scale: 0 }).notNull(),
   is_full_tank: boolean("is_full_tank").notNull().default(false),
+  fuel_type: text("fuel_type"),
   chiflow_sync_status: chiflowSyncStatusEnum("chiflow_sync_status").notNull().default("pending"),
   idempotency_key: text("idempotency_key").notNull().unique(),
 });
