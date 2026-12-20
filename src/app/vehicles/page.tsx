@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { listVehicles } from "./actions";
 import VehicleForm from "./vehicle-form";
-import { vehicleLabel } from "@/lib/vehicle-label";
 
 export const dynamic = "force-dynamic";
 
@@ -106,10 +105,6 @@ export default async function VehiclesPage({
         key={selectedVehicle?.id ?? "new"}
         vehicle={selectedVehicle}
         isCreateMode={isCreateMode}
-        vehicleOptions={allVehicles.map((v) => ({
-          id: v.id,
-          label: vehicleLabel(v),
-        }))}
       />
     </>
   );

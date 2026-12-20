@@ -19,10 +19,9 @@ const EMPTY_FORM = {
 interface VehicleFormProps {
   vehicle: VehicleListItem | null;
   isCreateMode: boolean;
-  vehicleOptions: { id: string; label: string }[];
 }
 
-export default function VehicleForm({ vehicle, isCreateMode, vehicleOptions }: VehicleFormProps) {
+export default function VehicleForm({ vehicle, isCreateMode }: VehicleFormProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -102,20 +101,8 @@ export default function VehicleForm({ vehicle, isCreateMode, vehicleOptions }: V
           <div className="card">
             <div className="card-header">
               <h5>{isCreateMode ? "Tambah kendaraan baru" : "Pengaturan kendaraan"}</h5>
-              {!isCreateMode && vehicleOptions.length > 1 && (
-                <select
-                  className="form-select form-select-sm"
-                  style={{ maxWidth: 260 }}
-                  value={vehicle?.id ?? ""}
-                  onChange={(e) => router.push(`/vehicles?vehicle_id=${e.target.value}`)}
-                  aria-label="Pilih kendaraan"
-                >
-                  {vehicleOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+              {!isCreateMode && vehicle && (
+                <span className="badge badge-soft-accent">{vehicle.name}</span>
               )}
             </div>
             <div className="card-body">

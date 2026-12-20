@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
-import { getFirstVehicle } from "./vehicles/actions";
+import { listVehicles } from "./vehicles/actions";
+import VehicleSwitcher from "@/components/vehicle-switcher";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +46,15 @@ function formatDateTime(value: string | Date | null | undefined) {
   });
 }
 
-export default async function Home() {
-  const vehicle = await getFirstVehicle();
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ vehicle_id?: string }>;
+}) {
+  const params = await searchParams;
+  const allVehicles = await listVehicles();
+  const vehicle =
+    allVehicles.find((v) => v.id === params.vehicle_id) ?? allVehicles[0] ?? null;
 
   if (!vehicle) {
     return (
@@ -91,6 +99,12 @@ export default async function Home() {
             </div>
           </div>
         </div>
+        <VehicleSwitcher
+          vehicles={allVehicles}
+          selectedId={vehicle.id}
+          basePath="/"
+          label="Pilih kendaraan"
+        />
         <div className="card">
           <div className="empty-state">
             <span className="empty-state-icon">
@@ -126,6 +140,13 @@ export default async function Home() {
           </div>
         </div>
       </div>
+
+      <VehicleSwitcher
+        vehicles={allVehicles}
+        selectedId={vehicle.id}
+        basePath="/"
+        label="Pilih kendaraan"
+      />
 
       <div className="row g-3 mb-3">
         <MetricCard
