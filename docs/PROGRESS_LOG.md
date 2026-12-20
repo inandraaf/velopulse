@@ -149,3 +149,103 @@ Menambahkan dokumentasi spesifikasi endpoint penerima data di sisi Chiflow (proy
 | Format respons | `synced`, `already_synced`, error 400/500 dengan struktur JSON standar | Selesai |
 | Autentikasi | API Key via `Authorization: Bearer` atau `X-API-Key`, disimpan di `.env` (gitignored) | Selesai |
 | Alur sinkronisasi VeloPulse | Simpan dengan status `pending` → kirim ke Chiflow → update `synced`/`failed` → retry jika gagal | Selesai |
+## 2026-12-19 — Bot Draft API (Human-in-the-Loop) & Konfigurasi Environment
+
+### Ringkasan
+Menyiapkan jalur integrasi Hermes (Discord) → VeloPulse berupa endpoint draft
+yang **tidak** langsung menulis ke tabel transaksi, plus autentikasi bot terpisah
+dari kredensial cron.
+
+### Endpoint Baru
+| Endpoint | Fungsi | Status |
+|----------|--------|--------|
+| `POST /api/v1/bot/draft` | Buat draft `pending_ingests` (idempotent via `idempotency_key`), `expires_at` = +24 jam | Selesai |
+| `PATCH /api/v1/bot/draft/[id]` | Ubah `parsed_payload` selama status masih `pending` (409 jika tidak) | Selesai |
+| `POST /api/v1/bot/draft/[id]/cancel` | Set status `cancelled` (idempotent) | Selesai |
+| `POST /api/v1/bot/draft/[id]/confirm` | Commit ke tabel target dalam transaksi DB + bridge ke Chiflow | Selesai |
+
+### Detail
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Tabel `pending_ingests` | `idempotency_key` unique, `source` default `discord`, enum `target`/`status`, `parsed_payload` jsonb, `expires_at` default `now() + 24 hours` | Selesai |
+| `src/lib/bot-auth.ts` | `requireBotAuth(req)` memvalidasi `Authorization: Bearer <BOT_API_KEY>`; 401 bila kosong/tidak cocok. **Tidak** fallback ke `CHIFLOW_API_KEY`/`CRON_SECRET` | Selesai |
+| `.env.example` | Tambah `BOT_API_KEY`, `CRON_SECRET` | Selesai |
+| `.gitignore` | Kecualikan `.env` lokal namun tetap commit `.env.example` | Selesai |
+
+## 2026-12-20 — Refactor Manajemen Kendaraan & UI Internal
+
+### Ringkasan
+Fitur kendaraan, template komponen, dan pemasangan komponen dipindahkan dari
+endpoint API ke **Server Actions** di dalam folder `app/` (fitur internal, bukan
+konsumsi eksternal). Endpoint `/api/vehicles/*` dihapus.
+
+### Perubahan
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| Hapus API kendaraan | `src/app/api/vehicles/[id]/route.ts` & `src/app/api/vehicles/first/route.ts` dihapus | Selesai |
+| Server Actions kendaraan | `src/app/vehicles/actions.ts` — `listVehicles`, `getVehicleById`, `createVehicle`, `updateVehicle` | Selesai |
+| Server Actions template | `src/app/templates/actions.ts` — CRUD `component_templates` per kendaraan | Selesai |
+| Server Actions perawatan | `src/app/maintenance/actions.ts` — pemasangan komponen + daftar keausan | Selesai |
+| Halaman `/templates` | UI baru: form template + tabel template per kendaraan | Selesai |
+| Halaman `/vehicles` | Dipecah menjadi `page.tsx` (server) + `vehicle-form.tsx` (client) | Selesai |
+| Hapus `chiflow_account_id` | Kolom dihapus dari schema & service — VeloPulse hanya **mengirim** data ke Chiflow, tidak menarik | Selesai |
+| Seed idempotent | `src/db/seed.ts` tidak lagi menduplikasi kendaraan/template saat dijalankan ulang | Selesai |
+| Label Bahasa Indonesia | `src/lib/vehicle-label.ts` & `src/lib/category-label.ts`; Sidebar/Topbar memakai istilah Indonesia | Selesai |
+| Tombol Sinkron Chiflow | Satu tombol di topbar (`src/app/sync-actions.ts` → `processPendingSync`) | Selesai |
+
+## 2026-12-20 — Odometer Deterministik, Fuel Type & Bridge Chiflow
+
+### Ringkasan
+Menutup gap audit G1–G9: resolusi odometer TOTAL dari TRIP, reset TRIP,
+kolom `fuel_type`, dan status sinkronisasi Chiflow yang konsisten antara
+`confirm` dan retry cron.
+
+### Perubahan
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| `src/lib/odometer.ts` | `resolveOdometer()` — `odometer_km` > 0 dipakai sebagai nilai exact + anchor baru; hanya `trip_km` → estimasi dari anchor; reset TRIP (`is_trip_reset` atau `trip < prev`) → Δ = `trip` | Selesai |
+| `calculateDeltaTrip()` | `src/lib/math.ts` — saat `curr < prev` mengembalikan `curr` (bukan `0`); test disesuaikan | Selesai |
+| Kolom `fuel_type` | Ditambah di `fuel_logs` (text, nullable) dan diisi dari `payload.fuel_type` saat confirm | Selesai |
+| `chiflow_sync_status` | Setelah bridge selesai, baris `fuel_logs`/`maintenance_logs` di-update `synced`/`failed`; `amount_idr <= 0` tidak dikirim | Selesai |
+| Retry cron | `POST /api/v1/cron/check` → `processPendingSync()` memakai payload expense yang sama dengan `confirm` (`/api/v1/bot/ingest`), hanya baris `amount_idr > 0` & status `pending`/`failed` | Selesai |
+| Telemetri via confirm | Cabang `velopulse_telemetry` memakai `ingestTelemetry()` dengan `estimatedOdometerKm` hasil `resolveOdometer()`, bukan insert nilai 0 | Selesai |
+| Verifikasi | `npx drizzle-kit push` + `npx tsc --noEmit` bersih | Selesai |
+
+## 2026-12-20 — Proteksi Autentikasi Halaman Web (NextAuth + Proxy)
+
+### Ringkasan
+Halaman web kini wajib login, sementara route mesin-ke-mesin tetap memakai
+Bearer API Key / Cron Secret masing-masing.
+
+### Perubahan
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| `middleware.ts` → `src/proxy.ts` | Mengikuti konvensi Next.js 16; dua file bersamaan menyebabkan 500 | Selesai |
+| Matcher proxy | Kecualikan `api/auth`, `api/v1/bot`, `api/v1/telemetry`, `api/v1/cron`, `_next/static`, `_next/image`, `favicon.ico`, `images` | Selesai |
+| Redirect | Halaman tanpa session → `/signin`; user login yang membuka `/signin` → `/` | Selesai |
+| Seed admin | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (default `admin@velopulse.local` / `velopulse123`) | Selesai |
+| Verifikasi bridge live | `POST /api/v1/cron/check` dengan `x-cron-secret` → 4 baris `failed` berubah `synced` | Selesai |
+| Verifikasi API bot | `/api/v1/bot/draft` tanpa token tetap JSON `401`, bukan redirect HTML | Selesai |
+
+## 2026-12-20 — UI Multi-Kendaraan Konsisten
+
+### Ringkasan
+Dasbor, Riwayat, Perawatan, dan Template Komponen kini memakai satu pola
+pemilihan kendaraan yang sama (`?vehicle_id=`), sehingga sistem benar-benar
+mendukung lebih dari satu kendaraan.
+
+### Perubahan
+| Tugas | Detail | Status |
+|-------|--------|--------|
+| `src/components/vehicle-switcher.tsx` | Komponen kartu pemilih kendaraan; `null` bila hanya ada ≤1 kendaraan | Selesai |
+| Dasbor `/` | `searchParams.vehicle_id`, fallback ke kendaraan pertama, menampilkan switcher | Selesai |
+| Riwayat `/logs` | Header berisi nama + plat kendaraan, 3 kartu statistik, 3 tabel (telemetri, BBM + badge status Chiflow, servis) | Selesai |
+| Perawatan `/maintenance` | Dipecah jadi `page.tsx` (server) + `maintenance-client.tsx`; dropdown diganti switcher, field kendaraan pada form jadi badge read-only | Selesai |
+| Template `/templates` | Dropdown diganti switcher; kendaraan terpilih murni dari `?vehicle_id`; `key` pada client agar state ter-reset saat kendaraan berganti | Selesai |
+| Kendaraan `/vehicles` | Dropdown kendaraan di kartu pengaturan dihapus (redundan dengan daftar kendaraan di atasnya) | Selesai |
+| Verifikasi | `npx tsc --noEmit` bersih, `npm test` 26/26, `npm run build` OK, cek browser untuk kedua kendaraan | Selesai |
+
+### Langkah Berikutnya
+1. Hapus `getFirstVehicle()` di `src/app/vehicles/actions.ts` yang sudah tidak terpakai
+2. Tambah unit test untuk `odometer.ts` dan `chiflow-bridge.service.ts`
+3. Sinkronkan `docs/06-api-specification.md` & `docs/07-ui-specification.md` dengan kondisi terbaru
