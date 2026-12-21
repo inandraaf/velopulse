@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getVehicleTelemetrySummary } from "@/services/telemetry.service";
+import { requireBotAuth } from "@/lib/bot-auth";
 
 /**
  * Zod schema for query parameters.
@@ -15,8 +16,15 @@ export type SummaryQuery = z.infer<typeof SummaryQuerySchema>;
  * GET /api/v1/telemetry/summary
  * Get telemetry summary for a vehicle.
  * Query param: ?vehicleId=<uuid>
+ * Requires `Authorization: Bearer <BOT_API_KEY>`.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  // Validate bot authentication
+  const authError = requireBotAuth(request);
+  if (authError) {
+    return authError;
+  }
+
   try {
     const { searchParams } = new URL(request.url);
 

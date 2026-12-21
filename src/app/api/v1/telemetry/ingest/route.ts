@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ingestTelemetry } from "@/services/telemetry.service";
+import { requireBotAuth } from "@/lib/bot-auth";
 
 /**
  * Zod schema for telemetry ingest request body.
@@ -23,8 +24,15 @@ export type IngestTelemetryRequest = z.infer<typeof IngestTelemetrySchema>;
  * POST /api/v1/telemetry/ingest
  * Ingest a new telemetry snapshot with deterministic calculations.
  * Supports idempotency via idempotency_key.
+ * Requires `Authorization: Bearer <BOT_API_KEY>`.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  // Validate bot authentication
+  const authError = requireBotAuth(request);
+  if (authError) {
+    return authError;
+  }
+
   try {
     const body = await request.json();
 

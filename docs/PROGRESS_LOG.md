@@ -249,3 +249,27 @@ mendukung lebih dari satu kendaraan.
 1. Hapus `getFirstVehicle()` di `src/app/vehicles/actions.ts` yang sudah tidak terpakai
 2. Tambah unit test untuk `odometer.ts` dan `chiflow-bridge.service.ts`
 3. Sinkronkan `docs/06-api-specification.md` & `docs/07-ui-specification.md` dengan kondisi terbaru
+
+## 2026-12-21 — Hardening Auth Endpoint Telemetri & Sinkronisasi Dokumentasi
+
+### Ringkasan
+Endpoint `/api/v1/telemetry/*` sebelumnya dapat dipanggil tanpa kredensial
+(meski sudah dikecualikan dari proxy NextAuth). Kini keduanya memakai
+`requireBotAuth()` yang sama dengan `/api/v1/bot/*`, dan seluruh dokumentasi
+API diselaraskan dengan kontrak aktual (camelCase, header auth, alur draft HITL).
+
+### Perubahan Kode
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `src/app/api/v1/telemetry/ingest/route.ts` | Tambah `requireBotAuth(request)` di awal `POST`; doc comment menyebut Bearer | Selesai |
+| `src/app/api/v1/telemetry/summary/route.ts` | Tambah `requireBotAuth(request)` di awal `GET`; doc comment menyebut Bearer | Selesai |
+
+### Perubahan Dokumentasi
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `docs/06-api-specification.md` | Tabel autentikasi per grup endpoint; kontrak `ingest` (camelCase + `tripCycleId`), `summary` (`?vehicleId=`), seluruh endpoint `/api/v1/bot/draft*`, dan `cron/check` (`x-cron-secret`) | Selesai |
+| `docs/10-hermes-discord-bot.md` | Env `VELOPULSE_BOT_API_KEY`; header `Authorization: Bearer` di semua contoh; field body camelCase; `/status` pakai `?vehicleId=`; `/alerts` pakai `x-cron-secret`; `/fuel` diubah ke alur draft HITL; baris troubleshooting 401/403 | Selesai |
+
+### Catatan
+- `POST /api/v1/telemetry/ingest` hanya menerima snapshot telemetri; log BBM & servis harus lewat `POST /api/v1/bot/draft` (`target: velopulse_fuel_log` / `velopulse_service_log`).
+- `POST /api/v1/cron/check` memproses antrean sinkronisasi Chiflow, bukan mengembalikan daftar alert maintenance.

@@ -122,7 +122,7 @@ SEED_ADMIN_PASSWORD="velopulse123"
 | `DATABASE_URL` | Koneksi PostgreSQL |
 | `CHIFLOW_API_BASE_URL` / `CHIFLOW_API_KEY` | Bridge keluar ke Chiflow (`POST /api/v1/bot/ingest`) |
 | `CRON_SECRET` | Header `x-cron-secret` untuk `POST /api/v1/cron/check` |
-| `BOT_API_KEY` | Bearer token untuk `/api/v1/bot/*` (tidak fallback ke kredensial lain) |
+| `BOT_API_KEY` | Bearer token untuk `/api/v1/bot/*` **dan** `/api/v1/telemetry/*` (tidak fallback ke kredensial lain) |
 | `AUTH_SECRET` | Secret NextAuth (wajib di produksi) |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Akun admin yang dibuat `npm run db:seed` |
 
@@ -220,7 +220,7 @@ VeloPulse hanya **mengirim** data ke Chiflow (tidak menarik data akun Chiflow):
 
 - Halaman web (`/`, `/vehicles`, `/templates`, `/maintenance`, `/logs`) wajib login → redirect ke `/signin`
 - `src/proxy.ts` (Next.js 16 proxy) mengecualikan route mesin-ke-mesin: `/api/auth/*`, `/api/v1/bot/*`, `/api/v1/telemetry/*`, `/api/v1/cron/*`, serta aset statis
-- `/api/v1/bot/*` memakai `Authorization: Bearer <BOT_API_KEY>` (`src/lib/bot-auth.ts`)
+- `/api/v1/bot/*` **dan** `/api/v1/telemetry/*` memakai `Authorization: Bearer <BOT_API_KEY>` (`src/lib/bot-auth.ts`)
 - `/api/v1/cron/check` memakai header `x-cron-secret`
 
 ## 🧩 Endpoint API
@@ -231,8 +231,8 @@ VeloPulse hanya **mengirim** data ke Chiflow (tidak menarik data akun Chiflow):
 | PATCH | `/api/v1/bot/draft/[id]` | Bearer `BOT_API_KEY` | Ubah `parsed_payload` selama `pending` |
 | POST | `/api/v1/bot/draft/[id]/cancel` | Bearer `BOT_API_KEY` | Batalkan draft |
 | POST | `/api/v1/bot/draft/[id]/confirm` | Bearer `BOT_API_KEY` | Commit ke tabel target + bridge Chiflow |
-| POST | `/api/v1/telemetry/ingest` | — | Ingest snapshot telemetri deterministik |
-| GET | `/api/v1/telemetry/summary` | — | Ringkasan telemetri kendaraan |
+| POST | `/api/v1/telemetry/ingest` | Bearer `BOT_API_KEY` | Ingest snapshot telemetri deterministik |
+| GET | `/api/v1/telemetry/summary` | Bearer `BOT_API_KEY` | Ringkasan telemetri kendaraan (`?vehicleId=`) |
 | POST | `/api/v1/cron/check` | `x-cron-secret` | Retry sinkronisasi Chiflow |
 
 Contoh request manual tersedia di `test-velopulse.http`.
@@ -252,7 +252,9 @@ Contoh request manual tersedia di `test-velopulse.http`.
 Spesifikasi endpoint yang harus disediakan oleh Chiflow agar VeloPulse dapat mengirim data transaksi BBM & servis:
 
 - **POST /api/v1/bot/ingest** — Terima sinkronisasi transaksi BBM/servis dengan idempotency key
-- **GET /api/v1/wallet/summary** — Ringkasan kas/kantong operasional (opsional, fase lanjutan)
+- **GET /api/v1/runway/summary** — Ringkasan runway / Safe-to-Spend (opsional, fase lanjutan)
+- **GET /api/v1/bot/accounts** — Daftar akun Chiflow untuk pemetaan `account_id` (opsional)
+- **GET /api/v1/bot/transactions** — Daftar transaksi per rentang waktu (opsional)
 
 Detail lengkap ada di `docs/11-chiflow-receiver-spec.md`.
 
