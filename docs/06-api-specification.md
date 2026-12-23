@@ -35,6 +35,12 @@ Bila `BOT_API_KEY` belum diset di server, endpoint telemetry/bot membalas `500`;
 - Mengubah `parsed_payload` draft selama status masih `pending` (409 bila bukan, 410 bila kedaluwarsa)
 - Mengembalikan `{ draft_id, status, summary_preview, parsed_payload, expires_at }`
 
+### GET /api/v1/bot/draft/[id]
+- Mengambil detail draft berdasarkan ID (status, `parsed_payload`, `expires_at`, dll.)
+- Terproteksi `Authorization: Bearer <BOT_API_KEY>`
+- Digunakan Hermes untuk memastikan draft masih `pending` dan belum expired sebelum konfirmasi
+- Mengembalikan `{ draft_id, idempotency_key, source, target, status, raw_input, discord_channel_id, discord_message_id, parsed_payload, expires_at, created_at, updated_at, is_expired }`
+
 ### POST /api/v1/bot/draft/[id]/confirm
 - Commit draft ke tabel domain (fuel log / maintenance log / telemetry snapshot)
 - Untuk `velopulse_fuel_log` dan `velopulse_service_log` dengan `amount_idr > 0`, otomatis memicu sinkronisasi ke Chiflow (`POST /api/v1/bot/ingest`)

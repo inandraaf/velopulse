@@ -92,10 +92,23 @@ export async function POST(
 
     // Use transaction for DB operations
     await db.transaction(async (tx) => {
-      // Find vehicle - try to match by name from payload, fallback to first vehicle
+      // Find vehicle - try UUID first (payload.vehicle_id), then name (payload.vehicle),
+      // fallback to first vehicle
       let vehicleId: string | null = null;
 
-      if (payload.vehicle) {
+      if (payload.vehicle_id) {
+        const vehicleByUuid = await tx
+          .select({ id: vehicles.id })
+          .from(vehicles)
+          .where(eq(vehicles.id, payload.vehicle_id as string))
+          .limit(1);
+
+        if (vehicleByUuid.length > 0) {
+          vehicleId = vehicleByUuid[0].id;
+        }
+      }
+
+      if (!vehicleId && payload.vehicle) {
         const vehicleByName = await tx
           .select({ id: vehicles.id })
           .from(vehicles)

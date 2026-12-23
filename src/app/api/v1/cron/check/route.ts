@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { processPendingSync } from "@/services/chiflow-bridge.service";
+import { processPendingSyncBatch } from "@/services/chiflow-bridge.service";
 
 /**
  * POST /api/v1/cron/check
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const result = await processPendingSync();
+    const result = await processPendingSyncBatch();
 
     return NextResponse.json({
       success: true,

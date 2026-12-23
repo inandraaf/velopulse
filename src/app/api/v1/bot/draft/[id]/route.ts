@@ -15,6 +15,73 @@ const UpdateDraftSchema = z.object({
 export type UpdateDraftRequest = z.infer<typeof UpdateDraftSchema>;
 
 /**
+ * GET /api/v1/bot/draft/[id]
+ * Fetch a draft by ID. Returns status, parsed_payload, and expiry.
+ * Allows Hermes to check whether a draft is still pending before confirming.
+ */
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  // Validate bot authentication
+  const authError = requireBotAuth(request);
+  if (authError) {
+    return authError;
+  }
+
+  try {
+    const { id } = await params;
+
+    const existing = await db
+      .select({
+        id: pendingIngests.id,
+        idempotency_key: pendingIngests.idempotency_key,
+        source: pendingIngests.source,
+        target: pendingIngests.target,
+        status: pendingIngests.status,
+        raw_input: pendingIngests.raw_input,
+        discord_channel_id: pendingIngests.discord_channel_id,
+        discord_message_id: pendingIngests.discord_message_id,
+        parsed_payload: pendingIngests.parsed_payload,
+        expires_at: pendingIngests.expires_at,
+        created_at: pendingIngests.created_at,
+        updated_at: pendingIngests.updated_at,
+      })
+      .from(pendingIngests)
+      .where(eq(pendingIngests.id, id))
+      .limit(1);
+
+    if (existing.length === 0) {
+      return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+    }
+
+    const draft = existing[0];
+
+    return NextResponse.json(
+      {
+        draft_id: draft.id,
+        idempotency_key: draft.idempotency_key,
+        source: draft.source,
+        target: draft.target,
+        status: draft.status,
+        raw_input: draft.raw_input,
+        discord_channel_id: draft.discord_channel_id,
+        discord_message_id: draft.discord_message_id,
+        parsed_payload: draft.parsed_payload,
+        expires_at: draft.expires_at,
+        created_at: draft.created_at,
+        updated_at: draft.updated_at,
+        is_expired: new Date(draft.expires_at) < new Date(),
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
  * Generate a summary preview from parsed_payload based on target type.
  */
 function generateSummaryPreview(target: string, payload: Record<string, unknown>): string {

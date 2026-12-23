@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { processPendingSync } from "@/services/chiflow-bridge.service";
+import { processPendingSyncBatch } from "@/services/chiflow-bridge.service";
 
 export interface SyncChiflowResult {
   success: boolean;
@@ -14,7 +14,7 @@ export interface SyncChiflowResult {
 
 export async function syncChiflow(): Promise<SyncChiflowResult> {
   try {
-    const result = await processPendingSync();
+    const result = await processPendingSyncBatch();
     revalidatePath("/");
     revalidatePath("/logs");
     return {

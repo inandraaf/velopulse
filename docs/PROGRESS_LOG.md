@@ -273,3 +273,57 @@ API diselaraskan dengan kontrak aktual (camelCase, header auth, alur draft HITL)
 ### Catatan
 - `POST /api/v1/telemetry/ingest` hanya menerima snapshot telemetri; log BBM & servis harus lewat `POST /api/v1/bot/draft` (`target: velopulse_fuel_log` / `velopulse_service_log`).
 - `POST /api/v1/cron/check` memproses antrean sinkronisasi Chiflow, bukan mengembalikan daftar alert maintenance.
+
+## 2026-12-23 — Retry Bridge Chiflow + GET Draft + Resolusi Kendaraan by UUID
+
+### Ringkasan
+Tiga perbaikan krusial untuk keandalan jembatan VeloPulse → Chiflow dan alur draft HITL yang digunakan oleh Hermes:
+
+1. **Retry otomatis di `sendToChiflow`** — maksimal 3 percobaan ulang dengan backoff eksponensial (1s, 2s, 4s) agar sinkronisasi tidak gagal total saat jaringan atau Chiflow sementara down.
+2. **`GET /api/v1/bot/draft/[id]`** (baru) — Hermes bisa cek status draft (`pending`, `confirmed`, `cancelled`, `expired`) dan apakah sudah expired (TTL 24 jam) sebelum menekan tombol confirm.
+3. **Resolusi kendaraan by UUID di `confirm`** — prioritas `parsed_payload.vehicle_id` (UUID) → `parsed_payload.vehicle` (nama) → kendaraan pertama. Menghindari ambiguitas jika nama kendaraan duplikat atau berubah.
+
+### Perubahan Kode
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `src/services/chiflow-bridge.service.ts` | `sendToChiflow()` sekarang menerima `maxRetries` (default 3) dan `baseDelayMs` (default 1000); retry otomatis pada 5xx / 429 / error jaringan; `ChiflowSyncResult` tambah field `ledgerEntryId` dan `alreadySynced` | Selesai |
+| `src/app/api/v1/bot/draft/[id]/route.ts` | Tambah handler `GET` yang mengembalikan status draft, `parsed_payload`, `expires_at`, dan flag `is_expired` | Selesai |
+| `src/app/api/v1/bot/draft/[id]/confirm/route.ts` | Resolusi kendaraan prioritas `vehicle_id` (UUID) → `vehicle` (nama) → first vehicle | Selesai |
+
+### Perubahan Dokumentasi
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `docs/10-hermes-discord-bot.md` | Catatan disarankan panggil `GET /api/v1/bot/draft/[id]` sebelum confirm; prioritas resolusi kendaraan UUID → nama; retry otomatis ditambahkan ke alur sinkronisasi; troubleshooting tambah baris retry & draft expired | Selesai |
+| `test-velopulse.http` | Tambah request `GET /api/v1/bot/draft/{{draftId}}` | Selesai |
+
+### Verifikasi
+- `npm run build` → `EXIT=0`, semua route terdaftar, TypeScript bersih
+- `npm test` → 26/26 lulus
+
+### Langkah Berikutnya
+1. Tambah unit test untuk `chiflow-bridge.service.ts` (retry logic)
+2. Sinkronkan `docs/06-api-specification.md` dengan endpoint `GET /api/v1/bot/draft/[id]` baru
+
+## 2026-12-23 — Circuit Breaker + Batch Sync Chiflow
+
+### Ringkasan
+Dua peningkatan keandalan jembatan VeloPulse → Chiflow:
+
+1. **Circuit Breaker** — setelah 5 kegagalan berturut-turut, request ke Chiflow ditolak segera (tanpa menunggu timeout) selama cooldown 30 detik. Mencegah cascade failure dan antrean menumpuk saat Chiflow down. State otomatis pulih (`half-open` → `closed`) setelah cooldown dan satu request sukses.
+2. **Batch Sync** — `processPendingSyncBatch(concurrency = 5)` memproses item pending/failed secara paralel dengan batas concurrency, jauh lebih cepat dari loop sequential. Dipakai oleh `POST /api/v1/cron/check` dan tombol "Sinkron Chiflow" di UI.
+
+### Perubahan Kode
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `src/services/chiflow-bridge.service.ts` | Tambah `CircuitBreakerState` + `circuitBreakerAllow/RecordFailure/RecordSuccess`; integrasi ke `sendToChiflow`; tambah `processPendingSyncBatch()` dan `resetCircuitBreaker()` (untuk testing) | Selesai |
+| `src/app/api/v1/cron/check/route.ts` | Pakai `processPendingSyncBatch()` | Selesai |
+| `src/app/sync-actions.ts` | Pakai `processPendingSyncBatch()` | Selesai |
+| `src/services/chiflow-bridge.test.ts` | Perbaiki `mockFetch` (clone `Response` agar body bisa dibaca ulang saat retry); tambah test circuit breaker (open setelah 5 gagal, reset memulihkan) | Selesai |
+
+### Verifikasi
+- `npm test` → 36/36 lulus (10 test chiflow-bridge, termasuk 2 test circuit breaker)
+- `npm run build` → `EXIT=0`, TypeScript bersih, semua route terdaftar
+
+### Catatan Teknis
+- `mockFetch` sebelumnya mengembalikan objek `Response` yang sama; body `Response` hanya bisa dibaca sekali sehingga retry kedua gagal. Diperbaiki dengan `response.clone()`.
+- `processPendingSync()` (sequential) tetap dipertahankan untuk kompatibilitas; `processPendingSyncBatch()` adalah jalur utama sekarang.

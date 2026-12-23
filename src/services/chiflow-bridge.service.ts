@@ -24,13 +24,175 @@ export interface ChiflowSyncResult {
   statusCode?: number;
   error?: string;
   response?: unknown;
+  ledgerEntryId?: string;
+  alreadySynced?: boolean;
 }
 
 /**
- * Kirim payload expense ke Chiflow API.
+ * Tunggu sejumlah milidetik (digunakan untuk backoff antar retry).
+ */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Hasil sinkronisasi batch untuk satu item.
+ */
+export interface BatchSyncItemResult {
+  id: string;
+  entityType: "fuel_log" | "maintenance_log";
+  success: boolean;
+  error?: string;
+}
+
+/**
+ * Proses semua item pending/failed sync secara batch (parallel dengan batas concurrency).
+ * Digunakan oleh cron job & tombol Sync. Lebih cepat dari sequential loop.
+ *
+ * @param concurrency - Maksimal jumlah sinkronisasi paralel (default 5)
+ */
+export async function processPendingSyncBatch(
+  concurrency: number = 5
+): Promise<{
+  processed: number;
+  succeeded: number;
+  failed: number;
+  errors: string[];
+  results: BatchSyncItemResult[];
+}> {
+  const pending = await getPendingSyncItems();
+  const results: BatchSyncItemResult[] = [];
+  let succeeded = 0;
+  let failed = 0;
+  const errors: string[] = [];
+
+  // Proses dalam batch dengan batas concurrency
+  for (let i = 0; i < pending.length; i += concurrency) {
+    const batch = pending.slice(i, i + concurrency);
+    const batchResults = await Promise.allSettled(
+      batch.map(async (item) => {
+        const result =
+          item.entityType === "fuel_log"
+            ? await syncFuelLogToChiflow(item.id)
+            : await syncMaintenanceLogToChiflow(item.id);
+
+        return {
+          id: item.id,
+          entityType: item.entityType,
+          success: result.success,
+          error: result.error,
+        };
+      })
+    );
+
+    for (const batchResult of batchResults) {
+      if (batchResult.status === "fulfilled") {
+        const itemResult = batchResult.value;
+        results.push(itemResult);
+        if (itemResult.success) {
+          succeeded++;
+        } else {
+          failed++;
+          errors.push(`${itemResult.entityType}:${itemResult.id} - ${itemResult.error}`);
+        }
+      } else {
+        // Promise rejected (unexpected error)
+        failed++;
+        errors.push(`unexpected error: ${batchResult.reason}`);
+      }
+    }
+  }
+
+  return {
+    processed: pending.length,
+    succeeded,
+    failed,
+    errors,
+    results,
+  };
+}
+
+/**
+ * State circuit breaker per instance Chiflow API.
+ * Mencegah cascade failure saat Chiflow down lama.
+ */
+interface CircuitBreakerState {
+  failures: number;
+  lastFailure: Date | null;
+  state: "closed" | "open" | "half-open";
+}
+
+const CIRCUIT_BREAKER_THRESHOLD = 5;
+const CIRCUIT_BREAKER_COOLDOWN_MS = 30_000; // 30 detik sebelum coba lagi
+
+const circuitBreaker: CircuitBreakerState = {
+  failures: 0,
+  lastFailure: null,
+  state: "closed",
+};
+
+/**
+ * Cek apakah circuit breaker membuka (open) atau setengah terbuka (half-open).
+ * Jika open dan cooldown belum lewat, tolak request segera.
+ */
+function circuitBreakerAllow(): boolean {
+  const now = new Date();
+
+  if (circuitBreaker.state === "open") {
+    if (
+      circuitBreaker.lastFailure &&
+      now.getTime() - circuitBreaker.lastFailure.getTime() >= CIRCUIT_BREAKER_COOLDOWN_MS
+    ) {
+      circuitBreaker.state = "half-open";
+      return true;
+    }
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Catat kegagalan ke circuit breaker.
+ */
+function circuitBreakerRecordFailure(): void {
+  circuitBreaker.failures++;
+  circuitBreaker.lastFailure = new Date();
+
+  if (circuitBreaker.failures >= CIRCUIT_BREAKER_THRESHOLD) {
+    circuitBreaker.state = "open";
+  }
+}
+
+/**
+ * Catat sukses ke circuit breaker (reset state).
+ */
+function circuitBreakerRecordSuccess(): void {
+  circuitBreaker.failures = 0;
+  circuitBreaker.lastFailure = null;
+  circuitBreaker.state = "closed";
+}
+
+/**
+ * Reset circuit breaker state (digunakan untuk testing).
+ */
+export function resetCircuitBreaker(): void {
+  circuitBreaker.failures = 0;
+  circuitBreaker.lastFailure = null;
+  circuitBreaker.state = "closed";
+}
+
+/**
+ * Kirim payload expense ke Chiflow API dengan retry otomatis.
+ *
+ * @param payload - Payload expense
+ * @param maxRetries - Maksimal percobaan ulang setelah gagal (default 3)
+ * @param baseDelayMs - Jeda awal antar percobaan dalam ms (default 1000)
  */
 export async function sendToChiflow(
-  payload: ChiflowExpensePayload
+  payload: ChiflowExpensePayload,
+  maxRetries: number = 3,
+  baseDelayMs: number = 1000
 ): Promise<ChiflowSyncResult> {
   const baseUrl = process.env.CHIFLOW_API_BASE_URL;
   const apiKey = process.env.CHIFLOW_API_KEY;
@@ -42,33 +204,91 @@ export async function sendToChiflow(
     };
   }
 
-  try {
-    const response = await fetch(`${baseUrl}/api/v1/bot/ingest`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      return {
-        success: false,
-        statusCode: response.status,
-        error: `Chiflow API returned ${response.status}: ${errorText}`,
-      };
-    }
-
-    const responseData = await response.json().catch(() => null);
-    return { success: true, statusCode: response.status, response: responseData };
-  } catch (error) {
+  // Circuit breaker: tolak jika Chiflow sedang down (open state)
+  if (!circuitBreakerAllow()) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
+      statusCode: undefined,
+      error: "Chiflow circuit breaker is open (service temporarily unavailable)",
     };
   }
+
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await fetch(`${baseUrl}/api/v1/bot/ingest`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        lastError = `Chiflow API returned ${response.status}: ${errorText}`;
+        circuitBreakerRecordFailure();
+
+        // Jika 4xx (kecuali 429), tidak perlu retry karena kemungkinan tidak akan berhasil
+        if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+          return {
+            success: false,
+            statusCode: response.status,
+            error: lastError as string,
+          };
+        }
+
+        // Jika ini percobaan terakhir, hentikan
+        if (attempt === maxRetries) {
+          return {
+            success: false,
+            statusCode: response.status,
+            error: lastError as string,
+          };
+        }
+
+        // Tunggu sebelum retry dengan backoff eksponensial
+        await delay(baseDelayMs * Math.pow(2, attempt));
+        continue;
+      }
+
+      const responseData = (await response.json().catch(() => null)) as
+        | { ledger_entry_id?: string; already_synced?: boolean; remaining_balance_idr?: number; safe_to_spend_idr?: number }
+        | null;
+
+      circuitBreakerRecordSuccess();
+
+      return {
+        success: true,
+        statusCode: response.status,
+        response: responseData,
+        ledgerEntryId: responseData?.ledger_entry_id ?? undefined,
+        alreadySynced: responseData?.already_synced ?? false,
+      };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : "Unknown error";
+      circuitBreakerRecordFailure();
+
+      // Jika ini percobaan terakhir, hentikan
+      if (attempt === maxRetries) {
+        return {
+          success: false,
+          statusCode: undefined,
+          error: lastError as string,
+        };
+      }
+
+      await delay(baseDelayMs * Math.pow(2, attempt));
+    }
+  }
+
+  return {
+    success: false,
+    statusCode: undefined,
+    error: lastError instanceof Error ? lastError.message : String(lastError),
+  };
 }
 
 /**

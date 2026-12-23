@@ -77,9 +77,11 @@ Hermes mendukung perintah berikut:
 
 > **Catatan:** `/telemetry`, `/fuel`, dan `/maintenance` memakai alur **draft HITL** (`POST /api/v1/bot/draft` → `POST /api/v1/bot/draft/[id]/confirm`) agar user bisa mengoreksi hasil ekstraksi sebelum commit. Payload `parsed_payload` memakai **snake_case** (`vehicle`, `odometer_km`, `trip_km`, `avg_km_per_l`, `fuel_bars`, `amount_idr`).
 >
+> Sebelum konfirmasi, Hermes **disarankan** memanggil `GET /api/v1/bot/draft/[id]` untuk memastikan draft masih berstatus `pending` dan belum expired (TTL 24 jam).
+>
 > `POST /api/v1/telemetry/ingest` tetap tersedia untuk ingest langsung dari perangkat, tetapi memakai **camelCase** (`vehicleId`, `tripCycleId`, `odometerKm`, `tripKm`, `avgKmPerL`, `fuelBars`, `idempotencyKey`) dan memerlukan `tripCycleId` yang valid.
 >
-> `confirm` mencocokkan kendaraan lewat `parsed_payload.vehicle` (**nama** kendaraan), bukan UUID; bila tidak cocok, dipakai kendaraan pertama.
+> `confirm` mencocokkan kendaraan dengan prioritas: `parsed_payload.vehicle_id` (**UUID**) → `parsed_payload.vehicle` (**nama**) → kendaraan pertama. Disarankan mengirim `vehicle_id` untuk menghindari ambiguitas nama.
 
 ---
 
@@ -392,8 +394,8 @@ Tambahkan ke `docker-compose.yml`:
 2. Hermes membuat draft di VeloPulse: `POST /api/v1/bot/draft` (`target: velopulse_fuel_log` / `velopulse_service_log`, `idempotency_key = discord:<interaction_id>`)
 3. User memverifikasi `summary_preview`, lalu Hermes memanggil `POST /api/v1/bot/draft/[id]/confirm`
 4. `confirm` menulis baris ke `fuel_logs` / `maintenance_logs` dengan `chiflow_sync_status = 'pending'`
-5. Bila `amount_idr > 0` dan `CHIFLOW_API_BASE_URL` + `CHIFLOW_API_KEY` tersedia, VeloPulse langsung mengirim ke Chiflow via `POST /api/v1/bot/ingest` dengan `idempotency_key = velopulse:<target>:<draft_id>`
-6. Jika berhasil: status diupdate menjadi `synced`; jika gagal: `failed`
+5. Bila `amount_idr > 0` dan `CHIFLOW_API_BASE_URL` + `CHIFLOW_API_KEY` tersedia, VeloPulse langsung mengirim ke Chiflow via `POST /api/v1/bot/ingest` dengan `idempotency_key = velopulse:<target>:<draft_id>`. Pengiriman ke Chiflow menggunakan **retry otomatis (maksimal 3 kali, backoff eksponensial)** agar tidak gagal total saat jaringan atau Chiflow sementara down.
+6. Jika berhasil: status diupdate menjadi `synced`; jika gagal setelah semua retry: `failed`
 7. Baris `pending`/`failed` dapat dicoba ulang lewat `POST /api/v1/cron/check` (header `x-cron-secret`) atau tombol "Sinkron Chiflow" di UI
 
 ---
@@ -408,7 +410,9 @@ Tambahkan ke `docker-compose.yml`:
 | API error 401 | Header `Authorization: Bearer <BOT_API_KEY>` hilang/salah, atau `BOT_API_KEY` belum diset di server VeloPulse (server membalas 500) |
 | API error 403 pada `/api/v1/cron/check` | Header `x-cron-secret` tidak cocok dengan `CRON_SECRET` di server |
 | Chiflow sync gagal | Periksa `CHIFLOW_API_BASE_URL` dan `CHIFLOW_API_KEY` |
+| Chiflow sync gagal setelah retry | Jaringan atau Chiflow down terlalu lama; coba ulang lewat `POST /api/v1/cron/check` |
 | Idempotency error | Gunakan `idempotency_key` unik per pesan Discord |
+| Draft expired | Draft memiliki TTL 24 jam; buat draft baru jika sudah expired |
 
 ---
 
