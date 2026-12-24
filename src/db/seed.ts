@@ -47,90 +47,98 @@ export async function seed() {
 
     console.log("✓ Vehicle ready:", vehicle.name);
 
-    // Seed component templates
+    // Seed component templates (global, not tied to a specific vehicle)
     const templates = [
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "V-belt",
         category: "drive",
         interval_km: "20000",
         interval_months: 12,
         load_multiplier: "1.2",
         is_active: true,
+        is_global: true,
       },
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "Roller",
         category: "drive",
         interval_km: "15000",
         interval_months: 10,
         load_multiplier: "1.1",
         is_active: true,
+        is_global: true,
       },
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "Kampas Rem Depan",
         category: "brake",
         interval_km: "10000",
         interval_months: 8,
         load_multiplier: "1.3",
         is_active: true,
+        is_global: true,
       },
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "Kampas Rem Belakang",
         category: "brake",
         interval_km: "15000",
         interval_months: 10,
         load_multiplier: "1.1",
         is_active: true,
+        is_global: true,
       },
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "Coolant",
         category: "cooling",
         interval_km: "25000",
         interval_months: 18,
         load_multiplier: "1.0",
         is_active: true,
+        is_global: true,
       },
       {
-        vehicle_id: vehicle.id,
+        vehicle_id: null,
         name: "Oli Mesin",
         category: "lubrication",
         interval_km: "5000",
         interval_months: 6,
         load_multiplier: "1.4",
         is_active: true,
-      },
-      {
-        vehicle_id: vehicle.id,
-        name: "Busi",
-        category: "ignition",
-        interval_km: "10000",
-        interval_months: 12,
-        load_multiplier: "1.0",
-        is_active: true,
+        is_global: true,
       },
     ];
 
     const existingTemplates = await db
-      .select({ id: componentTemplates.id })
+      .select({
+        id: componentTemplates.id,
+        name: componentTemplates.name,
+        category: componentTemplates.category,
+      })
       .from(componentTemplates)
-      .where(eq(componentTemplates.vehicle_id, vehicle.id))
-      .limit(1);
+      .where(eq(componentTemplates.is_global, true));
 
-    if (existingTemplates.length > 0) {
+    const existingKeys = new Set(
+      existingTemplates.map((t) => `${t.name}::${t.category}`)
+    );
+
+    const missing = templates.filter(
+      (t) => !existingKeys.has(`${t.name}::${t.category}`)
+    );
+
+    if (missing.length === 0) {
       console.log("✓ Component templates already exist, skipping");
       console.log("✓ Seed completed successfully");
       return;
     }
 
-    for (const template of templates) {
+    for (const template of missing) {
       await db.insert(componentTemplates).values(template);
     }
 
-    console.log("✓ Component templates seeded:", templates.length);
+    console.log("✓ Component templates seeded:", missing.length);
     console.log("✓ Seed completed successfully");
   } catch (error) {
     console.error("✗ Seed failed:", error);

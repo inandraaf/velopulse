@@ -327,3 +327,70 @@ Dua peningkatan keandalan jembatan VeloPulse → Chiflow:
 ### Catatan Teknis
 - `mockFetch` sebelumnya mengembalikan objek `Response` yang sama; body `Response` hanya bisa dibaca sekali sehingga retry kedua gagal. Diperbaiki dengan `response.clone()`.
 - `processPendingSync()` (sequential) tetap dipertahankan untuk kompatibilitas; `processPendingSyncBatch()` adalah jalur utama sekarang.
+
+## 2026-12-24 — Template Global: Dedupe Data & Cegah Duplikat
+
+### Ringkasan
+Migrasi template komponen ke model **global** (`vehicle_id = NULL`, `is_global = true`)
+meninggalkan 7 baris template lama yang masih terikat ke kendaraan. Karena
+`getTemplates()` mengambil `is_global = true` **atau** `vehicle_id = <kendaraan>`,
+setiap komponen tampil dua kali di `/templates` (satu "per kendaraan", satu "Global").
+
+Perbaikan dilakukan tiga lapis: **bersihkan data**, **cegah duplikat di DB**, dan
+**dedupe di query** agar UI tetap bersih meski data lama masih ada.
+
+### Perubahan Kode
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `src/db/dedupe-templates.ts` (baru) | Skrip idempotent: kelompokkan template per `(name, category)`, pilih baris kanonik (utamakan `is_global`), pindahkan `component_installations.template_id` ke baris kanonik, lalu hapus duplikat | Selesai |
+| `src/db/schema.ts` | `component_templates` diberi dua partial unique index: `component_templates_global_uq` `(name, category) WHERE is_global = true` dan `component_templates_vehicle_uq` `(vehicle_id, name, category) WHERE vehicle_id IS NOT NULL` | Selesai |
+| `src/db/seed.ts` | Seed template kini membandingkan `(name, category)` yang sudah ada, bukan sekadar "ada template global?" — hanya menyisipkan yang belum ada | Selesai |
+| `src/app/templates/actions.ts` | `getTemplates()` dedupe per `(name, category)`; template khusus kendaraan menimpa template global. `createTemplate`/`updateTemplate` menerjemahkan pelanggaran unique index jadi pesan Indonesia yang jelas | Selesai |
+| `package.json` | Script baru `db:dedupe-templates` | Selesai |
+
+### Perubahan Dokumentasi
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `docs/02-data-model.md` | `vehicle_id` nullable + kolom `is_global`, daftar unique index, aturan dedupe tampilan, relasi `vehicles 1:N component_templates` dibatasi ke template non-global | Selesai |
+
+### Hasil Migrasi Data
+- 14 baris → 7 baris (7 duplikat per-kendaraan dihapus)
+- 7 `component_installations` dipindahkan ke template global yang setara
+- `npx drizzle-kit push` → kedua unique index terpasang
+- `npm run db:seed` dijalankan ulang → "Component templates already exist, skipping" (idempotent)
+
+### Verifikasi
+- `npx tsc --noEmit` → bersih
+- `npm test` → 94/94 lulus (4 file)
+- Inspeksi DB: seluruh instalasi aktif kini menunjuk template `GLOBAL`
+
+## 2026-12-24 — Hapus Template Global "Busi" (Motor Injeksi)
+
+### Ringkasan
+Motor injeksi modern tidak lagi memakai busi konvensional sebagai item
+perawatan berkala, sehingga template global `Busi` (kategori `ignition`)
+dikeluarkan dari daftar template. Seed dan database disesuaikan agar tidak
+lagi membuat/menyimpan template tersebut.
+
+### Perubahan Kode
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `src/db/seed.ts` | Entri template `Busi` dihapus dari daftar seed global | Selesai |
+| `src/db/remove-obsolete-templates.ts` (baru) | Skrip idempotent: hapus `component_installations` yang menunjuk template usang, lalu hapus baris `component_templates` global usang (daftar `OBSOLETE_GLOBAL_TEMPLATES`) | Selesai |
+| `package.json` | Script baru `db:remove-obsolete-templates` | Selesai |
+
+### Perubahan Dokumentasi
+| File | Perubahan | Status |
+|------|-----------|--------|
+| `docs/01-prd-summary.md` | Daftar suku cadang yang diprediksi tidak lagi menyebut busi | Selesai |
+| `docs/04-maintenance-engine.md` | Bagian 4.6 jadi 5 komponen + catatan alasan busi dihapus | Selesai |
+
+### Hasil Migrasi Data
+- Template global `Busi` (`17a9673e-…`) dihapus
+- 1 `component_installations` yang menunjuk template tersebut dihapus
+- Template global tersisa 6: V-belt, Roller, Kampas Rem Depan, Kampas Rem Belakang, Coolant, Oli Mesin
+- `npm run db:seed` dijalankan ulang → "Component templates already exist, skipping" (idempotent)
+
+### Verifikasi
+- `npx tsc --noEmit` → bersih
+- `npm test` → 94/94 lulus (4 file)

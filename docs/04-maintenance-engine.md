@@ -35,7 +35,10 @@ Berdasarkan:
 3. Kampas rem (brake pads)
 4. Coolant
 5. Oli mesin
-6. Busi (spark plug)
+
+> **Catatan:** Busi tidak lagi dipantau karena motor injeksi modern tidak
+> memakai busi konvensional sebagai item perawatan berkala. Template global
+> `Busi` (kategori `ignition`) sudah dihapus dari seed dan database.
 
 ## 4.7 Maintenance Logs
 Setiap servis dicatat dengan:

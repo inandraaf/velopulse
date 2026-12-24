@@ -1,4 +1,15 @@
-import { pgTable, uuid, text, numeric, integer, timestamp, boolean, pgEnum, jsonb } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  uuid,
+  text,
+  numeric,
+  integer,
+  timestamp,
+  boolean,
+  pgEnum,
+  jsonb,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
 // Enums
@@ -72,16 +83,32 @@ export const fuelLogs = pgTable("fuel_logs", {
 });
 
 // 5. component_templates
-export const componentTemplates = pgTable("component_templates", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  vehicle_id: uuid("vehicle_id").references(() => vehicles.id).notNull(),
-  name: text("name").notNull(),
-  category: text("category").notNull(),
-  interval_km: numeric("interval_km", { precision: 10, scale: 2 }).notNull(),
-  interval_months: integer("interval_months").notNull(),
-  load_multiplier: numeric("load_multiplier", { precision: 5, scale: 2 }).notNull().default("1.00"),
-  is_active: boolean("is_active").notNull().default(true),
-});
+// vehicle_id NULL + is_global = true  → template global (dipakai semua kendaraan)
+// vehicle_id terisi + is_global = false → template khusus kendaraan tersebut
+export const componentTemplates = pgTable(
+  "component_templates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    vehicle_id: uuid("vehicle_id").references(() => vehicles.id),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    interval_km: numeric("interval_km", { precision: 10, scale: 2 }).notNull(),
+    interval_months: integer("interval_months").notNull(),
+    load_multiplier: numeric("load_multiplier", { precision: 5, scale: 2 }).notNull().default("1.00"),
+    is_active: boolean("is_active").notNull().default(true),
+    is_global: boolean("is_global").notNull().default(false),
+  },
+  (table) => [
+    // Cegah duplikat template global (nama + kategori sama)
+    uniqueIndex("component_templates_global_uq")
+      .on(table.name, table.category)
+      .where(sql`${table.is_global} = true`),
+    // Cegah duplikat template per kendaraan (nama + kategori sama)
+    uniqueIndex("component_templates_vehicle_uq")
+      .on(table.vehicle_id, table.name, table.category)
+      .where(sql`${table.vehicle_id} is not null`),
+  ]
+);
 
 // 6. component_installations
 export const componentInstallations = pgTable("component_installations", {

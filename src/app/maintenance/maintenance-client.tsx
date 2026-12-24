@@ -64,10 +64,16 @@ export default function MaintenanceClient({
   initialVehicles: Vehicle[];
   initialSelectedVehicleId: string;
 }) {
-  const [vehicles] = useState<Vehicle[]>(initialVehicles);
+  const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [wearData, setWearData] = useState<WearItem[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(initialSelectedVehicleId);
+
+  // Sync state when props change (e.g. switching vehicle via URL)
+  useEffect(() => {
+    setVehicles(initialVehicles);
+    setSelectedVehicleId(initialSelectedVehicleId);
+  }, [initialVehicles, initialSelectedVehicleId]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [installOdometer, setInstallOdometer] = useState<string>("");
   const [loading, setLoading] = useState(true);

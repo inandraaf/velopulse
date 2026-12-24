@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import Link from "next/link";
 import { createTemplate, updateTemplate, deleteTemplate, getTemplates } from "./actions";
 import VehicleSwitcher from "@/components/vehicle-switcher";
@@ -16,13 +16,14 @@ interface Vehicle {
 
 interface Template {
   id: string;
-  vehicle_id: string;
+  vehicle_id: string | null;
   name: string;
   category: string;
   interval_km: number;
   interval_months: number;
   load_multiplier: number;
   is_active: boolean;
+  is_global: boolean;
 }
 
 interface FormData {
@@ -42,9 +43,9 @@ export default function TemplatesClient({
   initialTemplates: Template[];
   initialSelectedVehicleId: string;
 }) {
-  const [vehicles] = useState<Vehicle[]>(initialVehicles);
+  const [vehicles, setVehicles] = useState<Vehicle[]>(initialVehicles);
   const [templates, setTemplates] = useState<Template[]>(initialTemplates);
-  const selectedVehicleId = initialSelectedVehicleId;
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(initialSelectedVehicleId);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -56,9 +57,20 @@ export default function TemplatesClient({
     interval_months: "",
     load_multiplier: "1.0",
   });
+  const [isGlobal, setIsGlobal] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // Sync state when props change (e.g. switching vehicle via URL)
+  useEffect(() => {
+    setVehicles(initialVehicles);
+    setSelectedVehicleId(initialSelectedVehicleId);
+  }, [initialVehicles, initialSelectedVehicleId]);
+
   // Fetch templates when vehicle changes
+  useEffect(() => {
+    refreshTemplates(selectedVehicleId);
+  }, [selectedVehicleId]);
+
   const refreshTemplates = async (vehicleId: string) => {
     if (!vehicleId) {
       setTemplates([]);
@@ -84,11 +96,13 @@ export default function TemplatesClient({
       interval_months: template.interval_months.toString(),
       load_multiplier: template.load_multiplier.toFixed(2),
     });
+    setIsGlobal(!!template.is_global);
   };
 
   const handleCancel = () => {
     setEditingId(null);
     setForm({ name: "", category: "engine", interval_km: "", interval_months: "", load_multiplier: "1.0" });
+    setIsGlobal(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -104,6 +118,7 @@ export default function TemplatesClient({
       interval_km: parseFloat(form.interval_km),
       interval_months: parseInt(form.interval_months),
       load_multiplier: parseFloat(form.load_multiplier),
+      is_global: isGlobal,
     };
 
     try {
@@ -278,6 +293,21 @@ export default function TemplatesClient({
                     </div>
                   </div>
 
+                  <div className="col-12">
+                    <div className="form-check">
+                      <input
+                        className="form-check-input"
+                        id="is_global"
+                        type="checkbox"
+                        checked={isGlobal}
+                        onChange={(e) => setIsGlobal(e.target.checked)}
+                      />
+                      <label className="form-check-label" htmlFor="is_global">
+                        Template Global (tersedia untuk semua kendaraan)
+                      </label>
+                    </div>
+                  </div>
+
                   <div className="col-12 d-flex flex-wrap justify-content-end gap-2 pt-2">
                     <button
                       type="button"
@@ -347,6 +377,12 @@ export default function TemplatesClient({
                           <tr key={t.id}>
                             <td>
                               <span className="fw-semibold">{t.name}</span>
+                              {t.is_global && (
+                                <span className="badge badge-soft-info ms-2" title="Template Global">
+                                  <i className="bi bi-globe me-1" aria-hidden="true"></i>
+                                  Global
+                                </span>
+                              )}
                             </td>
                             <td>
                               <span className="badge badge-soft">{categoryLabel(t.category)}</span>

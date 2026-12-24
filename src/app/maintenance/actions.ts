@@ -6,7 +6,7 @@ import {
   componentInstallations,
   vehicles,
 } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { calculateWearPercentage, roundPrecision } from "@/lib/math";
 
@@ -32,7 +32,7 @@ export async function installComponent(
       return { success: false, error: "Vehicle not found" };
     }
 
-    // Find template for this vehicle
+    // Find template for this vehicle (includes global templates)
     const template = await db
       .select({
         id: componentTemplates.id,
@@ -44,9 +44,12 @@ export async function installComponent(
       .from(componentTemplates)
       .where(
         and(
-          eq(componentTemplates.vehicle_id, data.vehicleId),
           eq(componentTemplates.id, data.templateId),
-          eq(componentTemplates.is_active, true)
+          eq(componentTemplates.is_active, true),
+          or(
+            eq(componentTemplates.vehicle_id, data.vehicleId),
+            eq(componentTemplates.is_global, true)
+          )
         )
       )
       .limit(1);

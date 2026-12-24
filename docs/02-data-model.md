@@ -65,13 +65,22 @@
 | Kolom | Tipe | Keterangan |
 |-------|------|------------|
 | id | uuid / serial | Primary key |
-| vehicle_id | uuid | FK ke vehicles |
+| vehicle_id | uuid (nullable) | FK ke vehicles; `NULL` bila template global |
 | name | text | Nama komponen (V-belt, roller, kampas rem, dll.) |
 | category | text | Kategori komponen |
 | interval_km | numeric | Interval penggantian dalam km |
 | interval_months | integer | Interval penggantian dalam bulan |
 | load_multiplier | numeric | Multiplier beban berkendara |
 | is_active | boolean | Apakah template aktif |
+| is_global | boolean | `true` = berlaku untuk semua kendaraan (`vehicle_id` harus `NULL`) |
+
+**Unique index (cegah duplikat):**
+- `component_templates_global_uq` — `(name, category)` WHERE `is_global = true`
+- `component_templates_vehicle_uq` — `(vehicle_id, name, category)` WHERE `vehicle_id IS NOT NULL`
+
+**Aturan tampilan:** bila template global dan template khusus kendaraan punya
+`name` + `category` yang sama, template khusus kendaraan yang dipakai
+(`getTemplates()` melakukan dedupe), sehingga satu komponen tidak muncul dua kali.
 
 ## 2.6 Tabel: component_installations
 | Kolom | Tipe | Keterangan |
@@ -102,7 +111,7 @@
 vehicles 1:N trip_cycles
 vehicles 1:N telemetry_snapshots
 vehicles 1:N fuel_logs
-vehicles 1:N component_templates
+vehicles 1:N component_templates (hanya template non-global)
 vehicles 1:N component_installations
 vehicles 1:N maintenance_logs
 trip_cycles 1:N telemetry_snapshots

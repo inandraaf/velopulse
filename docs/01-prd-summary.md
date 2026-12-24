@@ -19,7 +19,7 @@ Aplikasi web full-stack untuk memantau telemetri perjalanan motor, estimasi sisa
 
 ## 1.4 Tujuan Utama
 1. Menghitung efisiensi murni per sesi, estimasi liter tersisa di tangki, dan proyeksi waktu isi bensin berikutnya secara deterministik.
-2. Memprediksi usia pakai suku cadang (V-belt, roller, kampas rem, coolant, oli, busi) berdasarkan jarak kumulatif dan faktor beban/cuaca komuter.
+2. Memprediksi usia pakai suku cadang (V-belt, roller, kampas rem, coolant, oli) berdasarkan jarak kumulatif dan faktor beban/cuaca komuter.
 3. Menyambungkan data telemetri & pengeluaran motor ke Chiflow agar estimasi biaya BBM/servis dapat dicek terhadap saldo kantong/runway dan dicatat otomatis saat transaksi terjadi.
 
 ## 1.5 Ruang Lingkup (MVP vs Fase Lanjutan)
